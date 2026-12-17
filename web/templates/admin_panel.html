@@ -123,6 +123,7 @@
                                 <span class="font-bold text-gray-900 break-all">{{.ID}}</span>
                                 <span class="text-xs px-2 py-1 rounded font-bold whitespace-nowrap {{.StatusBadgeClass}}">{{.StatusLabel}}</span>
                             </div>
+                            {{if .AddressUnverified}}<p class="text-sm font-bold text-amber-800 mb-1">Adres wymaga ręcznej weryfikacji</p>{{end}}
                             <p class="text-sm text-gray-600 mb-1">Klient: <a href="/admin/user/{{.UserID}}" class="text-emerald-700 hover:underline font-semibold">{{.UserName}}</a></p>
                             <p class="text-sm text-gray-600 mb-1">{{.ItemsSummary}}</p>
                             {{if and .Delivery .Delivery.IsShipped}}<p class="text-sm text-gray-600 mb-1">Dostawa: {{.Delivery.Name}} → {{.Delivery.Where}}</p>{{end}}

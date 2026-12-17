@@ -281,6 +281,8 @@ func (rm *ReadModelsDB) initSchema() error {
 		bankMailTable,
 		bankMailTestsTable,
 		passwordResetTokensTable,
+		`CREATE TABLE IF NOT EXISTS checkout_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS checkout_code_requests (ip TEXT NOT NULL, requested_at INTEGER NOT NULL);`,
 		shop.Schema,
 		shipping.Schema,
 		`CREATE TABLE IF NOT EXISTS business_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
@@ -316,6 +318,11 @@ func (rm *ReadModelsDB) runMigrations() error {
 		column string
 		def    string
 	}{
+		{"users", "is_blocked", "INTEGER NOT NULL DEFAULT 0"},
+		{"users", "is_deleted", "INTEGER NOT NULL DEFAULT 0"},
+		{"orders", "customer_address", "TEXT"},
+		{"orders", "address_unverified", "INTEGER NOT NULL DEFAULT 0"},
+		{"orders", "is_deleted", "INTEGER NOT NULL DEFAULT 0"},
 		{"orders", "is_first_order", "INTEGER DEFAULT 0"},
 		{"orders", "delivery_json", "TEXT"},
 	}
@@ -392,7 +399,7 @@ func (rm *ReadModelsDB) GetAllUsers() ([]map[string]interface{}, error) {
 	query := `
 	SELECT id, email, name, COALESCE(phone, ''), COALESCE(address, ''), is_admin, created_at
 	FROM users
-	WHERE deletion_requested = 0
+	WHERE deletion_requested = 0 AND is_deleted = 0
 	ORDER BY created_at DESC
 	`
 	rows, err := rm.db.Query(query)
@@ -426,9 +433,10 @@ func (rm *ReadModelsDB) GetAllUsers() ([]map[string]interface{}, error) {
 // GetAllOrders retrieves all orders from the database.
 func (rm *ReadModelsDB) GetAllOrders() ([]map[string]interface{}, error) {
 	query := `
-	SELECT o.id, o.user_id, COALESCE(u.name, '') as user_name, o.total_amount, o.status, COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), o.created_at, COALESCE(o.delivery_json, '')
+	SELECT o.id, o.user_id, COALESCE(u.name, '') as user_name, o.total_amount, o.status, COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), o.created_at, COALESCE(o.delivery_json, ''), o.address_unverified
 	FROM orders o
 	LEFT JOIN users u ON o.user_id = u.id
+	WHERE o.is_deleted = 0
 	ORDER BY o.created_at DESC
 	LIMIT 50
 	`
@@ -442,19 +450,21 @@ func (rm *ReadModelsDB) GetAllOrders() ([]map[string]interface{}, error) {
 	for rows.Next() {
 		var id, userID, userName, status, paymentMethod, itemsJSON, createdAt, deliveryJSON string
 		var totalAmount float64
-		if err := rows.Scan(&id, &userID, &userName, &totalAmount, &status, &paymentMethod, &itemsJSON, &createdAt, &deliveryJSON); err != nil {
+		var addressUnverified bool
+		if err := rows.Scan(&id, &userID, &userName, &totalAmount, &status, &paymentMethod, &itemsJSON, &createdAt, &deliveryJSON, &addressUnverified); err != nil {
 			return nil, err
 		}
 		orders = append(orders, map[string]interface{}{
-			"ID":            id,
-			"UserID":        userID,
-			"UserName":      userName,
-			"TotalAmount":   domain.MoneyFromZloty(totalAmount),
-			"Status":        status,
-			"PaymentMethod": paymentMethod,
-			"Items":         itemsJSON,
-			"CreatedAt":     createdAt,
-			"Delivery":      ParseDelivery(deliveryJSON),
+			"ID":                id,
+			"UserID":            userID,
+			"UserName":          userName,
+			"TotalAmount":       domain.MoneyFromZloty(totalAmount),
+			"Status":            status,
+			"PaymentMethod":     paymentMethod,
+			"Items":             itemsJSON,
+			"CreatedAt":         createdAt,
+			"Delivery":          ParseDelivery(deliveryJSON),
+			"AddressUnverified": addressUnverified,
 		})
 	}
 	if err := rows.Err(); err != nil {
@@ -468,7 +478,7 @@ func (rm *ReadModelsDB) GetOrdersByUserID(userID string) ([]map[string]interface
 	query := `
 	SELECT o.id, o.user_id, o.total_amount, o.status, COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), COALESCE(o.start_date, ''), COALESCE(o.end_date, ''), COALESCE(o.rental_days, 0), o.created_at
 	FROM orders o
-	WHERE o.user_id = ?
+	WHERE o.user_id = ? AND o.is_deleted = 0
 	ORDER BY o.created_at DESC
 	LIMIT 50
 	`
@@ -510,7 +520,7 @@ func (rm *ReadModelsDB) GetOrderByIDAndUserID(orderID, userID string) (map[strin
 	query := `
 	SELECT id, user_id, total_amount, status, COALESCE(payment_method, ''), COALESCE(items_json, ''), COALESCE(start_date, ''), COALESCE(end_date, ''), COALESCE(rental_days, 0), created_at, payment_code, COALESCE(delivery_json, '')
 	FROM orders
-	WHERE id = ? AND user_id = ?
+	WHERE id = ? AND user_id = ? AND is_deleted = 0
 	`
 	var id, userIDRetrieved, status, paymentMethod, itemsJSON, startDate, endDate, createdAt, deliveryJSON string
 	var paymentCode sql.NullString
@@ -618,7 +628,7 @@ func (rm *ReadModelsDB) IsProductDateBooked(productID, date string) (bool, error
 // OrderExists checks whether an order exists in the read model.
 func (rm *ReadModelsDB) OrderExists(orderID string) (bool, error) {
 	var count int
-	err := rm.db.QueryRow(`SELECT COUNT(*) FROM orders WHERE id = ?`, orderID).Scan(&count)
+	err := rm.db.QueryRow(`SELECT COUNT(*) FROM orders WHERE id = ? AND is_deleted = 0`, orderID).Scan(&count)
 	if err != nil {
 		return false, err
 	}
@@ -673,7 +683,7 @@ func (rm *ReadModelsDB) GetOrderByPaymentCode(code string) (map[string]interface
 	query := `
 	SELECT o.id, o.user_id, o.total_amount, o.status, COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), o.created_at
 	FROM orders o
-	WHERE o.payment_code = ?
+	WHERE o.payment_code = ? AND o.is_deleted = 0
 	`
 	var id, userID, status, paymentMethod, itemsJSON, createdAt string
 	var totalAmount float64
@@ -735,7 +745,7 @@ func (rm *ReadModelsDB) UpdateLastEmailImport(count int) error {
 // IsFirstOrder checks if this is the user's first order.
 func (rm *ReadModelsDB) IsFirstOrder(userID string) (bool, error) {
 	var count int
-	query := `SELECT COUNT(*) FROM orders WHERE user_id = ?`
+	query := `SELECT COUNT(*) FROM orders WHERE user_id = ? AND is_deleted = 0`
 	err := rm.db.QueryRow(query, userID).Scan(&count)
 	if err != nil {
 		return false, err
@@ -749,7 +759,7 @@ func (rm *ReadModelsDB) GetOrdersAwaitingConfirmation() ([]map[string]interface{
 	SELECT o.id, o.user_id, COALESCE(u.name, '') as user_name, COALESCE(u.email, '') as user_email, o.total_amount, o.status, COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), o.created_at
 	FROM orders o
 	LEFT JOIN users u ON o.user_id = u.id
-	WHERE o.status = 'paid' AND (o.payment_method = 'cash_pickup' OR o.payment_method = 'blik_pickup' OR o.payment_method = 'cod')
+	WHERE o.is_deleted = 0 AND o.status = 'paid' AND (o.payment_method = 'cash_pickup' OR o.payment_method = 'blik_pickup' OR o.payment_method = 'cod')
 	ORDER BY o.created_at DESC
 	`
 	rows, err := rm.db.Query(query)
@@ -797,17 +807,19 @@ func ParseDelivery(raw string) *domain.Delivery {
 
 // OrderDetail is one order with everything the admin needs to handle it.
 type OrderDetail struct {
-	ID            string
-	UserID        string
-	UserName      string
-	UserEmail     string
-	UserPhone     string
-	Total         domain.Money
-	Status        string
-	PaymentMethod string
-	ItemsJSON     string
-	Delivery      *domain.Delivery
-	CreatedAt     string
+	ID                string
+	UserID            string
+	UserName          string
+	UserEmail         string
+	UserPhone         string
+	Total             domain.Money
+	Status            string
+	PaymentMethod     string
+	ItemsJSON         string
+	Delivery          *domain.Delivery
+	CreatedAt         string
+	AddressUnverified bool
+	CustomerAddress   string
 }
 
 // GetOrderDetail loads an order together with its customer.
@@ -817,10 +829,10 @@ func (rm *ReadModelsDB) GetOrderDetail(orderID string) (*OrderDetail, error) {
 	var deliveryJSON string
 	err := rm.db.QueryRow(`
 		SELECT o.id, o.user_id, COALESCE(u.name, ''), COALESCE(u.email, ''), COALESCE(u.phone, ''), o.total_amount, o.status,
-		       COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), COALESCE(o.delivery_json, ''), o.created_at
+		       COALESCE(o.payment_method, ''), COALESCE(o.items_json, ''), COALESCE(o.delivery_json, ''), o.created_at, o.address_unverified, COALESCE(o.customer_address, u.address, '')
 		FROM orders o LEFT JOIN users u ON o.user_id = u.id
-		WHERE o.id = ?`, orderID).Scan(&details.ID, &details.UserID, &details.UserName, &details.UserEmail, &details.UserPhone, &total, &details.Status,
-		&details.PaymentMethod, &details.ItemsJSON, &deliveryJSON, &details.CreatedAt)
+		WHERE o.id = ? AND o.is_deleted = 0`, orderID).Scan(&details.ID, &details.UserID, &details.UserName, &details.UserEmail, &details.UserPhone, &total, &details.Status,
+		&details.PaymentMethod, &details.ItemsJSON, &deliveryJSON, &details.CreatedAt, &details.AddressUnverified, &details.CustomerAddress)
 	if err != nil {
 		return nil, err
 	}
@@ -832,17 +844,17 @@ func (rm *ReadModelsDB) GetOrderDetail(orderID string) (*OrderDetail, error) {
 // GetUserByID returns one user, or sql.ErrNoRows.
 func (rm *ReadModelsDB) GetUserByID(userID string) (map[string]interface{}, error) {
 	var id, email, name, phone, address, createdAt string
-	var isAdmin int
+	var isAdmin, isBlocked int
 	err := rm.db.QueryRow(`
-		SELECT id, email, name, COALESCE(phone, ''), COALESCE(address, ''), is_admin, COALESCE(created_at, '')
-		FROM users WHERE id = ? AND deletion_requested = 0`, userID,
-	).Scan(&id, &email, &name, &phone, &address, &isAdmin, &createdAt)
+		SELECT id, email, name, COALESCE(phone, ''), COALESCE(address, ''), is_admin, COALESCE(created_at, ''), is_blocked
+		FROM users WHERE id = ? AND deletion_requested = 0 AND is_deleted = 0`, userID,
+	).Scan(&id, &email, &name, &phone, &address, &isAdmin, &createdAt, &isBlocked)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]interface{}{
 		"ID": id, "Email": email, "Name": name, "Phone": phone, "Address": address,
-		"IsAdmin": isAdmin == 1, "CreatedAt": createdAt,
+		"IsAdmin": isAdmin == 1, "IsBlocked": isBlocked == 1, "CreatedAt": createdAt,
 	}, nil
 }
 

@@ -238,6 +238,7 @@ func (n *WebPushNotifier) deliver(ctx context.Context, query string, args []any,
 	if err != nil {
 		return fmt.Errorf("failed to load push subscriptions: %w", err)
 	}
+	defer func() { _ = rows.Close() }()
 	var subs []subscriptionRow
 	for rows.Next() {
 		var row subscriptionRow

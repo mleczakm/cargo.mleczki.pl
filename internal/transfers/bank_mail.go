@@ -189,7 +189,7 @@ func (h *BankMailHandler) autoMatch(ctx context.Context, transferID string, noti
 	rows, err := h.DB.QueryContext(ctx, `
 		SELECT pc.code, pc.order_id, o.total_amount
 		FROM payment_codes pc JOIN orders o ON o.id = pc.order_id
-		WHERE o.status = 'awaiting_payment' AND o.payment_method = 'blik'`)
+		WHERE o.is_deleted = 0 AND o.status = 'awaiting_payment' AND o.payment_method = 'blik'`)
 	if err != nil {
 		log.Printf("bank mail: load payment codes: %v", err)
 		return

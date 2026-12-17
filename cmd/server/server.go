@@ -52,6 +52,7 @@ type Server struct {
 	mailer          *email.Sender
 	shipping        *shipping.Service
 	ogCache         ogCache
+	addressVerifier addressVerifier
 }
 
 // partialTemplates are HTMX fragments rendered without the site layout.
@@ -189,6 +190,7 @@ func (s *Server) RegisterRoutes(r chi.Router) {
 
 	// Checkout API (HTMX)
 	r.Post("/checkout/submit", s.handleCheckoutSubmit)
+	r.Post("/checkout/send-code", s.handleSendCheckoutCode)
 
 	// Payment API (HTMX)
 	r.Post("/payment/confirm", s.handlePaymentConfirm)
@@ -214,11 +216,14 @@ func (s *Server) RegisterRoutes(r chi.Router) {
 		r.Get("/admin/user/{id}", s.handleAdminUserDetail)
 		r.Post("/admin/user/{id}", s.handleAdminUserUpdate)
 		r.Post("/admin/user/{id}/reset-password", s.handleAdminUserResetPassword)
+		r.Post("/admin/user/{id}/block", s.handleAdminBlockUser)
+		r.Post("/admin/user/{id}/delete", s.handleAdminDeleteUser)
 		r.Post("/admin/order/{id}/mark-paid", s.handleAdminOrderMarkPaid)
 		r.Post("/admin/fulfillment", s.handleAdminFulfillmentSettings)
 		r.Post("/admin/order/{id}/confirm", s.handleAdminOrderConfirm)
 		r.Post("/admin/order/{id}/realize", s.handleAdminOrderRealize)
 		r.Get("/admin/order/{id}", s.handleAdminOrder)
+		r.Post("/admin/order/{id}/delete", s.handleAdminOrderDelete)
 		r.Post("/admin/order/{id}/shipment", s.handleAdminShipmentCreate)
 		r.Get("/admin/shipment/{sid}/label", s.handleAdminShipmentLabel)
 		r.Post("/admin/shipment/{sid}/refresh", s.handleAdminShipmentRefresh)
@@ -785,7 +790,7 @@ func (s *Server) handlePayment(w http.ResponseWriter, r *http.Request) {
 	var paymentCode *string
 	err = s.readModels.GetDB().QueryRow(`
 		SELECT total_amount, status, payment_method, payment_code
-		FROM orders WHERE id = ?
+		FROM orders WHERE id = ? AND is_deleted = 0
 	`, orderID).Scan(&totalAmount, &status, &dbPaymentMethod, &paymentCode)
 	if err != nil {
 		log.Printf("Failed to get order: %v", err)
@@ -900,13 +905,17 @@ func validateCheckoutForm(r *http.Request) (string, string, string, string, stri
 		return "", "", "", "", "", fmt.Errorf("missing required fields")
 	}
 
+	name, email, phone, address = strings.TrimSpace(name), strings.ToLower(strings.TrimSpace(email)), strings.TrimSpace(phone), strings.TrimSpace(address)
+	if err := validateCustomer(name, email, phone, address); err != nil {
+		return "", "", "", "", "", err
+	}
 	return paymentMethod, name, email, phone, address, nil
 }
 
 // getOrCreateUser gets existing user or creates a new one.
 func (s *Server) getOrCreateUser(ctx context.Context, email, name, phone, address, passwordHash string) (string, error) {
 	var userID string
-	err := s.readModels.GetDB().QueryRowContext(ctx, "SELECT id FROM users WHERE email = ?", email).Scan(&userID)
+	err := s.readModels.GetDB().QueryRowContext(ctx, "SELECT id FROM users WHERE lower(email) = ? AND is_deleted = 0", email).Scan(&userID)
 	if err == nil {
 		now := time.Now().UTC().Format(time.RFC3339)
 		_, err = s.readModels.GetDB().ExecContext(ctx, `
@@ -1152,9 +1161,9 @@ func (s *Server) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate form data
-	paymentMethod, name, email, phone, address, err := validateCheckoutForm(r)
+	paymentMethod, name, email, phone, _, err := validateCheckoutForm(r)
 	if err != nil {
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		http.Error(w, "Sprawdź dane: podaj imię i nazwisko, poprawny e-mail, telefon i adres. Dane nie mogą zawierać wulgaryzmów.", http.StatusBadRequest)
 		return
 	}
 
@@ -1176,6 +1185,11 @@ func (s *Server) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.paymentAllowed(paymentMethod, delivery.IsShipped()) {
 		http.Error(w, "Niedostępna metoda płatności", http.StatusBadRequest)
+		return
+	}
+
+	identity, verified := s.verifyCheckoutIdentity(w, r, email)
+	if !verified {
 		return
 	}
 
@@ -1204,7 +1218,7 @@ func (s *Server) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get or create user
-	userID, err := s.getOrCreateUser(ctx, email, name, phone, address, passwordHash)
+	userID, err := s.getOrCreateUser(ctx, email, name, phone, identity.Address, passwordHash)
 	if err != nil {
 		releaseStock()
 		http.Error(w, "Failed to create/get user", http.StatusInternalServerError)
@@ -1219,6 +1233,8 @@ func (s *Server) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	orderEvent := s.buildOrderPlacedEvent(orderID, userID, cart, totalAmount, paymentMethod, paymentCode, isFirstOrder, delivery)
+	orderEvent.AddressUnverified = identity.AddressUnverified
+	orderEvent.CustomerAddress = identity.Address
 	if err := s.persistPlacedOrder(ctx, orderID, orderEvent); err != nil {
 		releaseStock()
 		log.Printf("Failed to create order: %v", err)
@@ -1286,7 +1302,7 @@ func (s *Server) handlePaymentConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var paymentMethod string
-	err := s.readModels.GetDB().QueryRow(`SELECT payment_method FROM orders WHERE id = ?`, orderID).Scan(&paymentMethod)
+	err := s.readModels.GetDB().QueryRow(`SELECT payment_method FROM orders WHERE id = ? AND is_deleted = 0`, orderID).Scan(&paymentMethod)
 	if err != nil {
 		http.Error(w, "Order not found", http.StatusNotFound)
 		return
@@ -1334,7 +1350,7 @@ func (s *Server) handlePaymentStatus(w http.ResponseWriter, r *http.Request) {
 	// Check order status from read models
 	var status string
 	err := s.readModels.GetDB().QueryRow(`
-		SELECT status FROM orders WHERE id = ?
+		SELECT status FROM orders WHERE id = ? AND is_deleted = 0
 	`, orderID).Scan(&status)
 	if err != nil {
 		log.Printf("Failed to get order status: %v", err)

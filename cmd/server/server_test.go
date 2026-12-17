@@ -966,6 +966,8 @@ func TestHandleLoginPOSTInvalidCredentials(t *testing.T) {
 			is_admin INTEGER DEFAULT 0,
 			deletion_requested INTEGER DEFAULT 0,
 			deletion_requested_at TEXT,
+            is_blocked INTEGER DEFAULT 0,
+            is_deleted INTEGER DEFAULT 0,
 			created_at TEXT DEFAULT CURRENT_TIMESTAMP,
 			updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 		);

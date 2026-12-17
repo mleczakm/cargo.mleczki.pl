@@ -81,6 +81,8 @@ func (p *Projector) processEvent(ctx context.Context, event *eventstore.Event) e
 		return p.handleOrderPaid(event)
 	case "OrderCancelled":
 		return p.handleOrderCancelled(ctx, event)
+	case "OrderDeleted":
+		return p.handleOrderDeleted(ctx, event)
 	case "OrderConfirmed":
 		return p.handleOrderConfirmed(event)
 	case "OrderRealized":
@@ -134,8 +136,8 @@ func (p *Projector) handleOrderPlaced(event *eventstore.Event) error {
 	}
 
 	query := `
-	INSERT INTO orders (id, user_id, items_json, total_amount, status, payment_method, start_date, end_date, rental_days, created_at, updated_at, is_first_order, payment_code, delivery_json)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO orders (id, user_id, items_json, total_amount, status, payment_method, start_date, end_date, rental_days, created_at, updated_at, is_first_order, payment_code, delivery_json, address_unverified, customer_address)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(id) DO UPDATE SET
 		items_json = excluded.items_json,
 		total_amount = excluded.total_amount,
@@ -147,7 +149,9 @@ func (p *Projector) handleOrderPlaced(event *eventstore.Event) error {
 		updated_at = excluded.updated_at,
 		is_first_order = excluded.is_first_order,
 		payment_code = excluded.payment_code,
-		delivery_json = excluded.delivery_json
+		delivery_json = excluded.delivery_json,
+        address_unverified = excluded.address_unverified,
+        customer_address = excluded.customer_address
 	`
 
 	var paymentCodePtr *string
@@ -170,6 +174,8 @@ func (p *Projector) handleOrderPlaced(event *eventstore.Event) error {
 		isFirstOrderInt,
 		paymentCodePtr,
 		nullIfEmpty(deliveryJSON),
+		eventData.AddressUnverified,
+		nullIfEmpty(eventData.CustomerAddress),
 	)
 	if err != nil {
 		return err
@@ -279,6 +285,30 @@ func (p *Projector) handleOrderCancelled(ctx context.Context, event *eventstore.
 
 	// Give back any shop stock the order was holding (no-op for rental-only orders).
 	return p.readModels.Stock().ReleaseOrder(ctx, e.OrderID)
+}
+
+// handleOrderDeleted hides the order and frees any outstanding reservations.
+// Each operation is idempotent so projection can safely resume after an interruption.
+func (p *Projector) handleOrderDeleted(ctx context.Context, event *eventstore.Event) error {
+	var e domain.OrderDeletedEvent
+	if err := json.Unmarshal(event.Payload, &e); err != nil {
+		return err
+	}
+	if err := p.readModels.Stock().ReleaseOrder(ctx, e.OrderID); err != nil {
+		return err
+	}
+	tx, err := p.readModels.GetDB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err = tx.ExecContext(ctx, `DELETE FROM product_bookings WHERE order_id = ?`, e.OrderID); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE orders SET is_deleted = 1, status = 'cancelled', payment_code = NULL, updated_at = ? WHERE id = ?`, e.Timestamp.UTC().Format("2006-01-02 15:04:05"), e.OrderID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // handleOrderConfirmed updates the order status to confirmed.

@@ -1000,7 +1000,7 @@ var errOrderNotConfirmed = errors.New("order is not confirmed")
 // this takes the units off the shelf.
 func (s *Server) realizeOrder(ctx context.Context, orderID string) error {
 	var status string
-	if err := s.readModels.GetDB().QueryRowContext(ctx, `SELECT status FROM orders WHERE id = ?`, orderID).Scan(&status); err != nil {
+	if err := s.readModels.GetDB().QueryRowContext(ctx, `SELECT status FROM orders WHERE id = ? AND is_deleted = 0`, orderID).Scan(&status); err != nil {
 		return err
 	}
 	if status != string(domain.StatusConfirmed) {

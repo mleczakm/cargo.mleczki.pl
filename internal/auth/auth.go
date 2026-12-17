@@ -92,7 +92,7 @@ func (am *AuthManager) Login(ctx context.Context, email, password string) (strin
 	err := am.db.QueryRowContext(ctx, `
 		SELECT id, email, password_hash, name, phone, address, is_adult, accepted_tos, is_admin,
 		       deletion_requested, deletion_requested_at, created_at, updated_at
-		FROM users WHERE email = ?
+		FROM users WHERE email = ? AND is_blocked = 0 AND is_deleted = 0
 	`, email).Scan(
 		&user.ID, &user.Email, &user.PasswordHash, &user.Name, &user.Phone, &user.Address,
 		&user.IsAdult, &user.AcceptedTOS, &isAdmin, &user.DeletionRequested, &deletionRequestedAtStr,
@@ -206,7 +206,7 @@ func (am *AuthManager) VerifySession(ctx context.Context, sessionToken string) (
 	err = am.db.QueryRowContext(ctx, `
 		SELECT id, email, password_hash, name, phone, address, is_adult, accepted_tos, is_admin,
 		       deletion_requested, deletion_requested_at, created_at, updated_at
-		FROM users WHERE id = ?
+		FROM users WHERE id = ? AND is_blocked = 0 AND is_deleted = 0
 	`, userID).Scan(
 		&user.ID, &user.Email, &user.PasswordHash, &user.Name, &user.Phone, &user.Address,
 		&user.IsAdult, &user.AcceptedTOS, &userIsAdmin, &user.DeletionRequested, &deletionRequestedAtStr,
