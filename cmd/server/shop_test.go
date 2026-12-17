@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"io"
 	"net/http"
@@ -496,11 +497,11 @@ func TestSimultaneousCheckoutsOfTheLastUnitHaveOneWinner(t *testing.T) {
 
 	type result struct{ orderID string }
 	results := make(chan result, shoppers)
-	for _, c := range clients {
-		go func() {
-			_, _, id := app.checkout(c, "bank_transfer")
+	for i, c := range clients {
+		go func(i int, c *http.Client) {
+			_, _, id := app.checkoutWith(c, url.Values{"email": {fmt.Sprintf("shopper%d@example.com", i)}})
 			results <- result{id}
-		}()
+		}(i, c)
 	}
 	won := 0
 	for range clients {

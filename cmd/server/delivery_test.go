@@ -154,6 +154,8 @@ func (app *shopHarness) checkoutWith(client *http.Client, form url.Values) (int,
 	for k, v := range form {
 		base[k] = v
 	}
+	app.issueTestCheckoutCode(base.Get("email"))
+	base.Set("email_code", "12345678")
 	status, header := app.post(client, "/checkout/submit", base, true)
 	location := header.Get("Location")
 	if location == "" {

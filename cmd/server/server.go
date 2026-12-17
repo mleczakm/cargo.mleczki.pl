@@ -189,6 +189,7 @@ func (s *Server) RegisterRoutes(r chi.Router) {
 
 	// Checkout API (HTMX)
 	r.Post("/checkout/submit", s.handleCheckoutSubmit)
+	r.Post("/checkout/send-code", s.handleSendCheckoutCode)
 
 	// Payment API (HTMX)
 	r.Post("/payment/confirm", s.handlePaymentConfirm)
@@ -214,6 +215,8 @@ func (s *Server) RegisterRoutes(r chi.Router) {
 		r.Get("/admin/user/{id}", s.handleAdminUserDetail)
 		r.Post("/admin/user/{id}", s.handleAdminUserUpdate)
 		r.Post("/admin/user/{id}/reset-password", s.handleAdminUserResetPassword)
+		r.Post("/admin/user/{id}/block", s.handleAdminBlockUser)
+		r.Post("/admin/user/{id}/delete", s.handleAdminDeleteUser)
 		r.Post("/admin/order/{id}/mark-paid", s.handleAdminOrderMarkPaid)
 		r.Post("/admin/fulfillment", s.handleAdminFulfillmentSettings)
 		r.Post("/admin/order/{id}/confirm", s.handleAdminOrderConfirm)
@@ -900,13 +903,17 @@ func validateCheckoutForm(r *http.Request) (string, string, string, string, stri
 		return "", "", "", "", "", fmt.Errorf("missing required fields")
 	}
 
+	name, email, phone, address = strings.TrimSpace(name), strings.ToLower(strings.TrimSpace(email)), strings.TrimSpace(phone), strings.TrimSpace(address)
+	if err := validateCustomer(name, email, phone, address); err != nil {
+		return "", "", "", "", "", err
+	}
 	return paymentMethod, name, email, phone, address, nil
 }
 
 // getOrCreateUser gets existing user or creates a new one.
 func (s *Server) getOrCreateUser(ctx context.Context, email, name, phone, address, passwordHash string) (string, error) {
 	var userID string
-	err := s.readModels.GetDB().QueryRowContext(ctx, "SELECT id FROM users WHERE email = ?", email).Scan(&userID)
+	err := s.readModels.GetDB().QueryRowContext(ctx, "SELECT id FROM users WHERE lower(email) = ? AND is_deleted = 0", email).Scan(&userID)
 	if err == nil {
 		now := time.Now().UTC().Format(time.RFC3339)
 		_, err = s.readModels.GetDB().ExecContext(ctx, `
@@ -1154,7 +1161,7 @@ func (s *Server) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	// Validate form data
 	paymentMethod, name, email, phone, address, err := validateCheckoutForm(r)
 	if err != nil {
-		http.Error(w, "Missing required fields", http.StatusBadRequest)
+		http.Error(w, "Sprawdź dane: podaj imię i nazwisko, poprawny e-mail, telefon i adres. Dane nie mogą zawierać wulgaryzmów.", http.StatusBadRequest)
 		return
 	}
 
@@ -1176,6 +1183,11 @@ func (s *Server) handleCheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.paymentAllowed(paymentMethod, delivery.IsShipped()) {
 		http.Error(w, "Niedostępna metoda płatności", http.StatusBadRequest)
+		return
+	}
+
+	if err := s.consumeCheckoutCode(r.Context(), email, r.FormValue("email_code")); err != nil {
+		http.Error(w, "Kod jest nieprawidłowy, wygasł lub konto jest zablokowane. Wyślij nowy kod.", http.StatusForbidden)
 		return
 	}
 

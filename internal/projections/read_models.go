@@ -281,6 +281,8 @@ func (rm *ReadModelsDB) initSchema() error {
 		bankMailTable,
 		bankMailTestsTable,
 		passwordResetTokensTable,
+		`CREATE TABLE IF NOT EXISTS checkout_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS checkout_code_requests (ip TEXT NOT NULL, requested_at INTEGER NOT NULL);`,
 		shop.Schema,
 		shipping.Schema,
 		`CREATE TABLE IF NOT EXISTS business_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
@@ -316,6 +318,8 @@ func (rm *ReadModelsDB) runMigrations() error {
 		column string
 		def    string
 	}{
+		{"users", "is_blocked", "INTEGER NOT NULL DEFAULT 0"},
+		{"users", "is_deleted", "INTEGER NOT NULL DEFAULT 0"},
 		{"orders", "is_first_order", "INTEGER DEFAULT 0"},
 		{"orders", "delivery_json", "TEXT"},
 	}
@@ -392,7 +396,7 @@ func (rm *ReadModelsDB) GetAllUsers() ([]map[string]interface{}, error) {
 	query := `
 	SELECT id, email, name, COALESCE(phone, ''), COALESCE(address, ''), is_admin, created_at
 	FROM users
-	WHERE deletion_requested = 0
+	WHERE deletion_requested = 0 AND is_deleted = 0
 	ORDER BY created_at DESC
 	`
 	rows, err := rm.db.Query(query)
@@ -832,17 +836,17 @@ func (rm *ReadModelsDB) GetOrderDetail(orderID string) (*OrderDetail, error) {
 // GetUserByID returns one user, or sql.ErrNoRows.
 func (rm *ReadModelsDB) GetUserByID(userID string) (map[string]interface{}, error) {
 	var id, email, name, phone, address, createdAt string
-	var isAdmin int
+	var isAdmin, isBlocked int
 	err := rm.db.QueryRow(`
-		SELECT id, email, name, COALESCE(phone, ''), COALESCE(address, ''), is_admin, COALESCE(created_at, '')
-		FROM users WHERE id = ? AND deletion_requested = 0`, userID,
-	).Scan(&id, &email, &name, &phone, &address, &isAdmin, &createdAt)
+		SELECT id, email, name, COALESCE(phone, ''), COALESCE(address, ''), is_admin, COALESCE(created_at, ''), is_blocked
+		FROM users WHERE id = ? AND deletion_requested = 0 AND is_deleted = 0`, userID,
+	).Scan(&id, &email, &name, &phone, &address, &isAdmin, &createdAt, &isBlocked)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]interface{}{
 		"ID": id, "Email": email, "Name": name, "Phone": phone, "Address": address,
-		"IsAdmin": isAdmin == 1, "CreatedAt": createdAt,
+		"IsAdmin": isAdmin == 1, "IsBlocked": isBlocked == 1, "CreatedAt": createdAt,
 	}, nil
 }
 

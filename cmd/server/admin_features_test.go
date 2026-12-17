@@ -151,7 +151,9 @@ func TestCheckoutRedirectsHTMXClientsWithoutSwappingPages(t *testing.T) {
 	app := newShopHarness(t)
 	shopper := app.visitor()
 	app.addToCart(shopper, "dzwonek", "", "1")
+	app.issueTestCheckoutCode("jan@example.com")
 	status, header := app.post(shopper, "/checkout/submit", url.Values{
+		"email_code":     {"12345678"},
 		"payment_method": {"bank_transfer"}, "name": {"Jan Test"}, "email": {"jan@example.com"}, "phone": {"500100200"},
 		"address": {"Radzymin"}, "is_adult": {"on"}, "accept_tos": {"on"}, "password": {"haslo12345"},
 	}, true)

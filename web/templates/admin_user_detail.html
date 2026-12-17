@@ -72,6 +72,18 @@
         </form>
     </div>
 
+    {{if not .User.IsAdmin}}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 mb-8">
+        <h3 class="font-bold text-lg mb-2">Zarządzanie kontem</h3>
+        <p class="text-sm text-gray-600 mb-4">{{if .User.IsBlocked}}Konto jest zablokowane.{{else}}Blokada uniemożliwia logowanie i składanie zamówień z tego adresu.{{end}}</p>
+        <div class="flex flex-wrap gap-3">
+            <form method="post" action="/admin/user/{{.User.ID}}/block"><input type="hidden" name="blocked" value="{{if .User.IsBlocked}}0{{else}}1{{end}}"><button class="border border-amber-500 text-amber-800 px-4 py-2 rounded-xl font-bold">{{if .User.IsBlocked}}Odblokuj klienta{{else}}Zablokuj klienta{{end}}</button></form>
+            <form method="post" action="/admin/user/{{.User.ID}}/delete" onsubmit="return confirm('Usunąć konto? Dane konta zostaną zanonimizowane, a historia zamówień pozostanie. Usunięcie cofnie blokadę tego adresu.');"><button class="border border-red-300 text-red-700 px-4 py-2 rounded-xl font-bold">Usuń klienta</button></form>
+        </div>
+        <p class="text-xs text-gray-500 mt-3">Usunięcie anonimizuje dane konta i zachowuje historię zamówień, która może zawierać dane dostawy. Aby utrzymać blokadę adresu, pozostaw konto zablokowane.</p>
+    </div>
+    {{end}}
+
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
         <h3 class="font-bold text-xl mb-6 flex items-center pb-4 border-b border-gray-100">
             <svg class="w-5 h-5 mr-2 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
