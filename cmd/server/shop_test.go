@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -187,15 +188,16 @@ func newShopHarness(t *testing.T) *shopHarness {
 
 	tmpl := template.Must(template.New("main").Funcs(templateFuncs()).ParseGlob(filepath.Join(getTemplatePath(), "*.html")))
 	server := &Server{
-		eventStore:    es,
-		readModels:    rm,
-		projector:     projections.NewProjector(es, rm, "main"),
-		productParser: products.NewParser(filepath.Join(dir, "products")),
-		articleParser: articles.NewParser(filepath.Join(dir, "articles")),
-		shopParser:    shopParser,
-		authManager:   am,
-		templates:     tmpl,
-		bankMail:      &transfers.BankMailHandler{},
+		addressVerifier: func(context.Context, customerAddress) error { return nil },
+		eventStore:      es,
+		readModels:      rm,
+		projector:       projections.NewProjector(es, rm, "main"),
+		productParser:   products.NewParser(filepath.Join(dir, "products")),
+		articleParser:   articles.NewParser(filepath.Join(dir, "articles")),
+		shopParser:      shopParser,
+		authManager:     am,
+		templates:       tmpl,
+		bankMail:        &transfers.BankMailHandler{},
 	}
 	router := chi.NewRouter()
 	server.RegisterRoutes(router)

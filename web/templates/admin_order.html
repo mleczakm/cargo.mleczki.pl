@@ -9,6 +9,7 @@
     {{if .AdminError}}<div class="mb-6 bg-red-50 border border-red-200 text-red-800 rounded-xl px-4 py-3 text-sm" role="alert">{{.AdminError}}</div>{{end}}
     {{if .ConfigError}}<div class="mb-6 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-3 text-sm" role="alert">Plik data/shipping.yml ma błąd, działa poprzednia wersja: {{.ConfigError}}</div>{{end}}
 
+    {{if .Order.AddressUnverified}}<div class="mb-6 bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-4 py-3" role="alert">Adres klienta wymaga ręcznego sprawdzenia: usługa GUGiK była niedostępna podczas składania zamówienia.</div>{{end}}
     {{with .Order}}
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
         <div>
@@ -29,6 +30,7 @@
                 <div class="flex justify-between gap-4"><dt class="text-gray-500">Imię i nazwisko</dt><dd class="font-semibold text-gray-900 text-right"><a class="text-emerald-700 hover:underline" href="/admin/user/{{.UserID}}">{{.UserName}}</a></dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-gray-500">E-mail</dt><dd class="font-semibold text-gray-900 text-right">{{.UserEmail}}</dd></div>
                 <div class="flex justify-between gap-4"><dt class="text-gray-500">Telefon</dt><dd class="font-semibold text-gray-900 text-right">{{.UserPhone}}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-gray-500">Adres zamieszkania</dt><dd class="font-semibold text-gray-900 text-right">{{.CustomerAddress}}</dd></div>
             </dl>
         </div>
 
@@ -182,6 +184,13 @@
             <button type="submit" class="text-sm bg-white border border-gray-300 px-4 py-2 rounded-lg hover:border-gray-900">Oznacz jako zrealizowane (bez nadawania przesyłki)</button>
         </form>
         {{end}}
+    </section>
+    <section class="bg-white rounded-2xl border border-red-200 p-6 shadow-sm">
+        <h3 class="font-bold text-lg text-gray-900">Usuń zamówienie</h3>
+        <p class="text-sm text-gray-600 mt-2 mb-4">Zamówienie zniknie z panelu i konta klienta, a rezerwacje zostaną zwolnione. Historia zdarzeń i dokumenty finansowe pozostaną. Usunięcie nie zwraca płatności ani nie anuluje przesyłki.</p>
+        <form method="post" action="/admin/order/{{.Order.ID}}/delete" onsubmit="return confirm('Usunąć zamówienie? Operacja zwolni rezerwacje, ale nie zwróci płatności.');">
+            <button type="submit" class="border border-red-300 text-red-700 px-5 py-3 rounded-xl font-bold hover:bg-red-50">Usuń zamówienie</button>
+        </form>
     </section>
 </div>
 {{end}}

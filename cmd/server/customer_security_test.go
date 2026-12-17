@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"testing"
@@ -17,22 +16,22 @@ func (app *shopHarness) issueTestCheckoutCode(address string) {
 }
 func TestCheckoutCodeAndBlockedCustomer(t *testing.T) {
 	app := newShopHarness(t)
-	c := app.visitor()
-	app.addToCart(c, "dzwonek", "", "1")
-	data := url.Values{"payment_method": {"bank_transfer"}, "name": {"Jan Test"}, "email": {"jan@example.com"}, "phone": {"500100200"}, "address": {"Radzymin"}, "is_adult": {"on"}, "accept_tos": {"on"}, "password": {"haslo12345"}}
-	if status, _ := app.post(c, "/checkout/submit", data, true); status != http.StatusForbidden {
+	client := app.visitor()
+	app.addToCart(client, "dzwonek", "", "1")
+	data := url.Values{"payment_method": {"bank_transfer"}, "name": {"Jan Test"}, "email": {"jan@example.com"}, "phone": {"500100200"}, "address": {"Długa 1"}, "postcode": {"05-250"}, "city": {"Radzymin"}, "is_adult": {"on"}, "accept_tos": {"on"}, "password": {"haslo12345"}}
+	if status, _ := app.post(client, "/checkout/submit", data, true); status != http.StatusForbidden {
 		t.Fatalf("missing code: %d", status)
 	}
 	app.issueTestCheckoutCode("jan@example.com")
 	data.Set("email_code", "00000000")
-	if status, _ := app.post(c, "/checkout/submit", data, true); status != http.StatusForbidden {
+	if status, _ := app.post(client, "/checkout/submit", data, true); status != http.StatusForbidden {
 		t.Fatalf("wrong code: %d", status)
 	}
 	data.Set("email_code", "12345678")
-	if status, _ := app.post(c, "/checkout/submit", data, true); status != http.StatusOK {
+	if status, _ := app.post(client, "/checkout/submit", data, true); status != http.StatusOK {
 		t.Fatalf("verified checkout: %d", status)
 	}
-	if err := app.server.consumeCheckoutCode(context.Background(), "jan@example.com", "12345678"); err == nil {
+	if err := app.server.consumeCheckoutCode(t.Context(), "jan@example.com", "12345678"); err == nil {
 		t.Fatal("code reused")
 	}
 	var id string
@@ -44,7 +43,7 @@ func TestCheckoutCodeAndBlockedCustomer(t *testing.T) {
 		t.Fatalf("block: %d", status)
 	}
 	app.issueTestCheckoutCode("jan@example.com")
-	if err := app.server.consumeCheckoutCode(context.Background(), "jan@example.com", "12345678"); err == nil {
+	if err := app.server.consumeCheckoutCode(t.Context(), "jan@example.com", "12345678"); err == nil {
 		t.Fatal("blocked address accepted")
 	}
 	if status, _ := app.post(admin, "/admin/user/"+id+"/delete", nil, false); status != http.StatusSeeOther {
@@ -69,7 +68,7 @@ func TestCustomerValidation(t *testing.T) {
 
 func TestCheckoutCodeExpiresAndLimitsAttempts(t *testing.T) {
 	app := newShopHarness(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	app.issueTestCheckoutCode("jan@example.com")
 	for i := 0; i < 5; i++ {
 		if err := app.server.consumeCheckoutCode(ctx, "jan@example.com", "00000000"); err == nil {

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 	"net"
@@ -16,9 +17,12 @@ import (
 	"time"
 	"unicode"
 
-	"cargo.mleczki.pl/internal/email"
 	"github.com/go-chi/chi/v5"
+
+	"cargo.mleczki.pl/internal/email"
 )
+
+const retryLater = "Spróbuj później."
 
 var offensiveWord = regexp.MustCompile(`(?i)(^|[^\pL])(?:chuj|kurwa|pizda|pierdol|jebac|jebać)([^\pL]|$)`)
 
@@ -57,48 +61,39 @@ func (s *Server) handleSendCheckoutCode(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Wysyłka wiadomości jest obecnie niedostępna. Spróbuj później.", 503)
 		return
 	}
-	db := s.readModels.GetDB()
+	code, status, message := s.issueCheckoutCode(r.Context(), r.RemoteAddr, address)
+	if status != 0 {
+		http.Error(w, message, status)
+		return
+	}
 	ctx := r.Context()
+	body := fmt.Sprintf("<p>Twój kod do potwierdzenia adresu e-mail przy składaniu zamówienia:</p><p><strong>%s</strong></p><p>Kod jest ważny 15 minut. Jeśli nie składasz zamówienia, zignoruj tę wiadomość.</p>", code)
+	if err := s.mailer.SendEmail(ctx, email.DefaultSender(), []email.EmailRecipient{{Email: address}}, "Kod potwierdzający zamówienie", body); err != nil {
+		http.Error(w, "Nie udało się wysłać kodu. Spróbuj ponownie za minutę.", 503)
+		return
+	}
+	fmt.Fprint(w, "Kod wysłano. Sprawdź skrzynkę e-mail, także folder spam.")
+}
+
+// issueCheckoutCode records rate limits and generates a one-time code.
+func (s *Server) issueCheckoutCode(ctx context.Context, remoteAddr, address string) (string, int, string) {
+	db := s.readModels.GetDB()
 	now := time.Now().Unix()
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	ip, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		ip = r.RemoteAddr
+		ip = remoteAddr
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		http.Error(w, "Spróbuj później.", 500)
-		return
+		return "", 500, retryLater
 	}
-	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `DELETE FROM checkout_code_requests WHERE requested_at < ?`, now-3600)
-	if err != nil {
-		http.Error(w, "Spróbuj później.", 500)
-		return
-	}
-	var count int
-	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM checkout_code_requests WHERE ip = ?`, ip).Scan(&count)
-	if err != nil {
-		http.Error(w, "Spróbuj później.", 500)
-		return
-	}
-	if count >= 20 {
-		http.Error(w, "Zbyt wiele prób. Spróbuj później.", 429)
-		return
-	}
-	var sent int64
-	err = tx.QueryRowContext(ctx, `SELECT sent_at FROM checkout_codes WHERE email = ?`, address).Scan(&sent)
-	if err != nil && err != sql.ErrNoRows {
-		http.Error(w, "Spróbuj później.", 500)
-		return
-	}
-	if err == nil && sent > now-60 {
-		http.Error(w, "Odczekaj minutę przed wysłaniem kolejnego kodu.", 429)
-		return
+	defer func() { _ = tx.Rollback() }()
+	if status, message := checkCheckoutCodeRate(ctx, tx, ip, address, now); status != 0 {
+		return "", status, message
 	}
 	n, err := rand.Int(rand.Reader, big.NewInt(100000000))
 	if err != nil {
-		http.Error(w, "Spróbuj później.", 500)
-		return
+		return "", 500, retryLater
 	}
 	code := fmt.Sprintf("%08d", n.Int64())
 	_, err = tx.ExecContext(ctx, `INSERT INTO checkout_codes(email,code_hash,expires_at,attempts,sent_at) VALUES(?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash, expires_at=excluded.expires_at, attempts=0, sent_at=excluded.sent_at`, address, codeHash(address, code), now+900, now)
@@ -106,15 +101,32 @@ func (s *Server) handleSendCheckoutCode(w http.ResponseWriter, r *http.Request) 
 		_, err = tx.ExecContext(ctx, `INSERT INTO checkout_code_requests(ip,requested_at) VALUES(?,?)`, ip, now)
 	}
 	if err != nil || tx.Commit() != nil {
-		http.Error(w, "Spróbuj później.", 500)
-		return
+		return "", 500, retryLater
 	}
-	body := fmt.Sprintf("<p>Twój kod do potwierdzenia adresu e-mail przy składaniu zamówienia:</p><p><strong>%s</strong></p><p>Kod jest ważny 15 minut. Jeśli nie składasz zamówienia, zignoruj tę wiadomość.</p>", code)
-	if err := s.mailer.SendEmail(ctx, email.DefaultSender(), []email.EmailRecipient{{Email: address}}, "Kod potwierdzający zamówienie", body); err != nil {
-		http.Error(w, "Nie udało się wysłać kodu. Spróbuj ponownie za minutę.", 503)
-		return
+	return code, 0, ""
+}
+func checkCheckoutCodeRate(ctx context.Context, tx *sql.Tx, ip, address string, now int64) (int, string) {
+	_, err := tx.ExecContext(ctx, `DELETE FROM checkout_code_requests WHERE requested_at < ?`, now-3600)
+	if err != nil {
+		return 500, retryLater
 	}
-	fmt.Fprint(w, "Kod wysłano. Sprawdź skrzynkę e-mail, także folder spam.")
+	var count int
+	err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM checkout_code_requests WHERE ip = ?`, ip).Scan(&count)
+	if err != nil {
+		return 500, retryLater
+	}
+	if count >= 20 {
+		return 429, "Zbyt wiele prób. Spróbuj później."
+	}
+	var sent int64
+	err = tx.QueryRowContext(ctx, `SELECT sent_at FROM checkout_codes WHERE email = ?`, address).Scan(&sent)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 500, retryLater
+	}
+	if err == nil && sent > now-60 {
+		return 429, "Odczekaj minutę przed wysłaniem kolejnego kodu."
+	}
+	return 0, ""
 }
 func (s *Server) consumeCheckoutCode(ctx context.Context, address, code string) error {
 	db := s.readModels.GetDB()
@@ -139,7 +151,7 @@ func (s *Server) handleAdminBlockUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Błąd bazy danych", 500)
 		return
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	result, err := tx.ExecContext(r.Context(), `UPDATE users SET is_blocked=? WHERE id=? AND is_admin=0 AND is_deleted=0`, blocked, id)
 	if err != nil {
 		http.Error(w, "Błąd bazy danych", 500)
@@ -160,7 +172,7 @@ func (s *Server) handleAdminBlockUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Błąd bazy danych", 500)
 		return
 	}
-	http.Redirect(w, r, "/admin/user/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, "/admin#users", http.StatusSeeOther)
 }
 func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
@@ -171,7 +183,7 @@ func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Błąd bazy danych", 500)
 		return
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	// Keep the order's customer reference, but remove the account's identifying details.
 	result, err := tx.ExecContext(ctx, `UPDATE users SET email='deleted+' || id || '@invalid.local', name='Usunięty klient', phone='', address='', password_hash='', is_deleted=1 WHERE id=? AND is_admin=0 AND is_deleted=0`, id)
 	if err != nil {

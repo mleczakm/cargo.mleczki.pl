@@ -170,18 +170,20 @@ type CancelOrderCommand struct {
 
 // Order Events.
 type OrderPlacedEvent struct {
-	OrderID       string      `json:"orderId"`
-	UserID        string      `json:"userId"`
-	Items         []OrderItem `json:"items"`
-	TotalAmount   Money       `json:"totalAmount"`
-	PaymentMethod string      `json:"paymentMethod"`
-	PaymentCode   *string     `json:"paymentCode,omitempty"`
-	StartDate     string      `json:"startDate"`
-	EndDate       string      `json:"endDate"`
-	RentalDays    int         `json:"rentalDays"`
-	IsFirstOrder  bool        `json:"isFirstOrder"`
-	Delivery      *Delivery   `json:"delivery,omitempty"`
-	Timestamp     time.Time   `json:"timestamp"`
+	OrderID           string      `json:"orderId"`
+	UserID            string      `json:"userId"`
+	Items             []OrderItem `json:"items"`
+	TotalAmount       Money       `json:"totalAmount"`
+	PaymentMethod     string      `json:"paymentMethod"`
+	PaymentCode       *string     `json:"paymentCode,omitempty"`
+	StartDate         string      `json:"startDate"`
+	EndDate           string      `json:"endDate"`
+	RentalDays        int         `json:"rentalDays"`
+	IsFirstOrder      bool        `json:"isFirstOrder"`
+	AddressUnverified bool        `json:"addressUnverified,omitempty"`
+	CustomerAddress   string      `json:"customerAddress,omitempty"`
+	Delivery          *Delivery   `json:"delivery,omitempty"`
+	Timestamp         time.Time   `json:"timestamp"`
 }
 
 func (e *OrderPlacedEvent) EventType() string {
@@ -206,6 +208,14 @@ type OrderCancelledEvent struct {
 func (e *OrderCancelledEvent) EventType() string {
 	return "OrderCancelled"
 }
+
+// OrderDeletedEvent removes an order from operational views while retaining the event history.
+type OrderDeletedEvent struct {
+	OrderID   string    `json:"orderId"`
+	Timestamp time.Time `json:"timestamp"`
+}
+
+func (e *OrderDeletedEvent) EventType() string { return "OrderDeleted" }
 
 type OrderConfirmedEvent struct {
 	OrderID   string    `json:"orderId"`

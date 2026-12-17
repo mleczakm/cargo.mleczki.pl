@@ -175,7 +175,8 @@ func (s *Server) pushOrderEvent(ctx context.Context, event *eventstore.Event) {
 // the customer about their order's progress, the admins about what needs their attention.
 // Pickup orders are announced to the admins at checkout already, and a payment the
 // recipient recorded themselves needs no notification.
-func orderPushMessages(eventType, orderID, payMethod, orderPaymentMethod, customer string) (toUser, toAdmins *notifications.Message) {
+func orderPushMessages(eventType, orderID, payMethod, orderPaymentMethod, customer string) (*notifications.Message, *notifications.Message) {
+	var toUser, toAdmins *notifications.Message
 	userMsg := func(title, body string) *notifications.Message {
 		return &notifications.Message{Title: title, Body: body, URL: "/user/order/" + url.PathEscape(orderID), Tag: "order-" + orderID}
 	}

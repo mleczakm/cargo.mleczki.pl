@@ -52,7 +52,7 @@ func (p *pushRecorder) endpoints() []string {
 	return out
 }
 
-func newNotifier(t *testing.T) (*notifications.WebPushNotifier, *pushRecorder, *projections.ReadModelsDB) {
+func newNotifier(t *testing.T) (*notifications.WebPushNotifier, *pushRecorder) {
 	t.Helper()
 	rm, err := projections.NewReadModelsDB(filepath.Join(t.TempDir(), "rm.db"))
 	if err != nil {
@@ -68,7 +68,7 @@ func newNotifier(t *testing.T) (*notifications.WebPushNotifier, *pushRecorder, *
 		}
 	}
 	rec := &pushRecorder{status: map[string]int{}}
-	return notifications.NewWebPushNotifierForTest(rm.GetDB(), rec.send), rec, rm
+	return notifications.NewWebPushNotifierForTest(rm.GetDB(), rec.send), rec
 }
 
 func sub(endpoint string) webpush.Subscription {
@@ -102,17 +102,17 @@ func TestNewWebPushNotifierKeepsGeneratedKeysAcrossRestarts(t *testing.T) {
 func TestNewWebPushNotifierPrefersEnvironmentKeys(t *testing.T) {
 	t.Setenv("VAPID_PRIVATE_KEY", "env-private")
 	t.Setenv("VAPID_PUBLIC_KEY", "env-public")
-	n, err := notifications.NewWebPushNotifier(nil)
+	notifier, err := notifications.NewWebPushNotifier(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n.GetVAPIDPublicKey() != "env-public" {
-		t.Errorf("got %q", n.GetVAPIDPublicKey())
+	if notifier.GetVAPIDPublicKey() != "env-public" {
+		t.Errorf("got %q", notifier.GetVAPIDPublicKey())
 	}
 }
 
 func TestSubscribeRejectsUnknownEndpoints(t *testing.T) {
-	n, _, _ := newNotifier(t)
+	notifier, _ := newNotifier(t)
 	for _, endpoint := range []string{
 		"http://fcm.googleapis.com/fcm/send/x",   // not https
 		"https://127.0.0.1:8080/x",               // internal address
@@ -123,7 +123,7 @@ func TestSubscribeRejectsUnknownEndpoints(t *testing.T) {
 		"https://google.com/fcm/send/x",          // the bare domain is not a push host
 		"",
 	} {
-		if err := n.Subscribe(t.Context(), "customer", sub(endpoint), "ua"); !errors.Is(err, notifications.ErrInvalidEndpoint) {
+		if err := notifier.Subscribe(t.Context(), "customer", sub(endpoint), "ua"); !errors.Is(err, notifications.ErrInvalidEndpoint) {
 			t.Errorf("endpoint %q: expected ErrInvalidEndpoint, got %v", endpoint, err)
 		}
 	}
@@ -134,45 +134,45 @@ func TestSubscribeRejectsUnknownEndpoints(t *testing.T) {
 		"https://web.push.apple.com/abc",
 		"https://wns2-par02p.notify.windows.com/w/?token=x",
 	} {
-		if err := n.Subscribe(t.Context(), "customer", sub(endpoint), "ua"); err != nil {
+		if err := notifier.Subscribe(t.Context(), "customer", sub(endpoint), "ua"); err != nil {
 			t.Errorf("endpoint %q: unexpected error %v", endpoint, err)
 		}
 	}
 }
 
 func TestSubscribeRequiresKeysAndUser(t *testing.T) {
-	n, _, _ := newNotifier(t)
-	if err := n.Subscribe(t.Context(), "customer", webpush.Subscription{Endpoint: fcm("a")}, ""); err == nil {
+	notifier, _ := newNotifier(t)
+	if err := notifier.Subscribe(t.Context(), "customer", webpush.Subscription{Endpoint: fcm("a")}, ""); err == nil {
 		t.Error("expected an error without keys")
 	}
-	if err := n.Subscribe(t.Context(), "", sub(fcm("a")), ""); err == nil {
+	if err := notifier.Subscribe(t.Context(), "", sub(fcm("a")), ""); err == nil {
 		t.Error("expected an error without a user")
 	}
 }
 
 func TestSubscribeLimitsDevicesPerUser(t *testing.T) {
-	n, _, _ := newNotifier(t)
+	notifier, _ := newNotifier(t)
 	for i := 0; i < 10; i++ {
-		if err := n.Subscribe(t.Context(), "customer", sub(fcm(string(rune('a'+i)))), ""); err != nil {
+		if err := notifier.Subscribe(t.Context(), "customer", sub(fcm(string(rune('a'+i)))), ""); err != nil {
 			t.Fatalf("device %d: %v", i, err)
 		}
 	}
-	if err := n.Subscribe(t.Context(), "customer", sub(fcm("z")), ""); !errors.Is(err, notifications.ErrTooManySubscriptions) {
+	if err := notifier.Subscribe(t.Context(), "customer", sub(fcm("z")), ""); !errors.Is(err, notifications.ErrTooManySubscriptions) {
 		t.Errorf("expected ErrTooManySubscriptions, got %v", err)
 	}
 	// Re-registering a known device is not a new device.
-	if err := n.Subscribe(t.Context(), "customer", sub(fcm("a")), ""); err != nil {
+	if err := notifier.Subscribe(t.Context(), "customer", sub(fcm("a")), ""); err != nil {
 		t.Errorf("re-subscribe: %v", err)
 	}
 }
 
 func TestSendToUserReachesOnlyThatUsersDevices(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	mustSubscribe(t, n, "customer", fcm("phone"))
-	mustSubscribe(t, n, "customer", fcm("laptop"))
-	mustSubscribe(t, n, "other", fcm("other-phone"))
+	notifier, rec := newNotifier(t)
+	mustSubscribe(t, notifier, "customer", fcm("phone"))
+	mustSubscribe(t, notifier, "customer", fcm("laptop"))
+	mustSubscribe(t, notifier, "other", fcm("other-phone"))
 
-	if err := n.SendToUser(t.Context(), "customer", notifications.Message{Title: "Hi", URL: "/user"}); err != nil {
+	if err := notifier.SendToUser(t.Context(), "customer", notifications.Message{Title: "Hi", URL: "/user"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := len(rec.sent); got != 2 {
@@ -186,11 +186,11 @@ func TestSendToUserReachesOnlyThatUsersDevices(t *testing.T) {
 }
 
 func TestSendToAdminsReachesOnlyAdmins(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	mustSubscribe(t, n, "customer", fcm("customer-phone"))
-	mustSubscribe(t, n, "admin", fcm("admin-phone"))
+	notifier, rec := newNotifier(t)
+	mustSubscribe(t, notifier, "customer", fcm("customer-phone"))
+	mustSubscribe(t, notifier, "admin", fcm("admin-phone"))
 
-	if err := n.SendToAdmins(t.Context(), notifications.Message{Title: "Order"}); err != nil {
+	if err := notifier.SendToAdmins(t.Context(), notifications.Message{Title: "Order"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := rec.endpoints(); len(got) != 1 || got[0] != fcm("admin-phone") {
@@ -199,10 +199,10 @@ func TestSendToAdminsReachesOnlyAdmins(t *testing.T) {
 }
 
 func TestNotifyOrderRequiringConfirmationGoesToAdmins(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	mustSubscribe(t, n, "admin", fcm("admin-phone"))
+	notifier, rec := newNotifier(t)
+	mustSubscribe(t, notifier, "admin", fcm("admin-phone"))
 
-	if err := n.NotifyOrderRequiringConfirmation(t.Context(), "ORD-1", "Jan", "cash_pickup", 100); err != nil {
+	if err := notifier.NotifyOrderRequiringConfirmation(t.Context(), "ORD-1", "Jan", "cash_pickup", 100); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.sent) != 1 || rec.sent[0].message.URL != "/admin/order/ORD-1" || !strings.Contains(rec.sent[0].message.Body, "ORD-1") {
@@ -211,8 +211,8 @@ func TestNotifyOrderRequiringConfirmationGoesToAdmins(t *testing.T) {
 }
 
 func TestNoSubscriptionsIsNotAnError(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	if err := n.SendToAdmins(t.Context(), notifications.Message{Title: "x"}); err != nil {
+	notifier, rec := newNotifier(t)
+	if err := notifier.SendToAdmins(t.Context(), notifications.Message{Title: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.sent) != 0 {
@@ -221,15 +221,15 @@ func TestNoSubscriptionsIsNotAnError(t *testing.T) {
 }
 
 func TestExpiredSubscriptionsAreDropped(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	mustSubscribe(t, n, "customer", fcm("gone"))
-	mustSubscribe(t, n, "customer", fcm("flaky"))
+	notifier, rec := newNotifier(t)
+	mustSubscribe(t, notifier, "customer", fcm("gone"))
+	mustSubscribe(t, notifier, "customer", fcm("flaky"))
 	rec.status[fcm("gone")] = http.StatusGone
 	rec.status[fcm("flaky")] = http.StatusInternalServerError
 
-	_ = n.SendToUser(t.Context(), "customer", notifications.Message{Title: "1"})
+	_ = notifier.SendToUser(t.Context(), "customer", notifications.Message{Title: "1"})
 	rec.sent = nil
-	_ = n.SendToUser(t.Context(), "customer", notifications.Message{Title: "2"})
+	_ = notifier.SendToUser(t.Context(), "customer", notifications.Message{Title: "2"})
 
 	if got := rec.endpoints(); len(got) != 1 || got[0] != fcm("flaky") {
 		t.Errorf("expected only the flaky device to remain, got %v", got)
@@ -237,45 +237,45 @@ func TestExpiredSubscriptionsAreDropped(t *testing.T) {
 }
 
 func TestSubscribeRebindsDeviceToNewUser(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	mustSubscribe(t, n, "customer", fcm("shared"))
-	mustSubscribe(t, n, "admin", fcm("shared")) // someone else signed in on the same device
+	notifier, rec := newNotifier(t)
+	mustSubscribe(t, notifier, "customer", fcm("shared"))
+	mustSubscribe(t, notifier, "admin", fcm("shared")) // someone else signed in on the same device
 
-	_ = n.SendToUser(t.Context(), "customer", notifications.Message{Title: "x"})
+	_ = notifier.SendToUser(t.Context(), "customer", notifications.Message{Title: "x"})
 	if len(rec.sent) != 0 {
 		t.Errorf("previous user must not get pushes any more, got %v", rec.endpoints())
 	}
-	_ = n.SendToAdmins(t.Context(), notifications.Message{Title: "x"})
+	_ = notifier.SendToAdmins(t.Context(), notifications.Message{Title: "x"})
 	if len(rec.sent) != 1 {
 		t.Errorf("new user should get pushes, got %v", rec.endpoints())
 	}
 }
 
 func TestUnsubscribeOnlyRemovesOwnDevice(t *testing.T) {
-	n, rec, _ := newNotifier(t)
-	mustSubscribe(t, n, "customer", fcm("phone"))
+	notifier, rec := newNotifier(t)
+	mustSubscribe(t, notifier, "customer", fcm("phone"))
 
-	if err := n.Unsubscribe(t.Context(), "other", fcm("phone")); err != nil {
+	if err := notifier.Unsubscribe(t.Context(), "other", fcm("phone")); err != nil {
 		t.Fatal(err)
 	}
-	_ = n.SendToUser(t.Context(), "customer", notifications.Message{Title: "x"})
+	_ = notifier.SendToUser(t.Context(), "customer", notifications.Message{Title: "x"})
 	if len(rec.sent) != 1 {
 		t.Fatalf("another user must not be able to unsubscribe the device, got %v", rec.endpoints())
 	}
 
-	if err := n.Unsubscribe(t.Context(), "customer", fcm("phone")); err != nil {
+	if err := notifier.Unsubscribe(t.Context(), "customer", fcm("phone")); err != nil {
 		t.Fatal(err)
 	}
 	rec.sent = nil
-	_ = n.SendToUser(t.Context(), "customer", notifications.Message{Title: "x"})
+	_ = notifier.SendToUser(t.Context(), "customer", notifications.Message{Title: "x"})
 	if len(rec.sent) != 0 {
 		t.Errorf("device should be gone, got %v", rec.endpoints())
 	}
 }
 
-func mustSubscribe(t *testing.T, n *notifications.WebPushNotifier, userID, endpoint string) {
+func mustSubscribe(t *testing.T, notifier *notifications.WebPushNotifier, userID, endpoint string) {
 	t.Helper()
-	if err := n.Subscribe(t.Context(), userID, sub(endpoint), "ua"); err != nil {
+	if err := notifier.Subscribe(t.Context(), userID, sub(endpoint), "ua"); err != nil {
 		t.Fatal(err)
 	}
 }

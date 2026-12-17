@@ -72,13 +72,13 @@ func TestPushAPIRequiresSignIn(t *testing.T) {
 
 func TestPushHandlersWithoutNotifier(t *testing.T) {
 	s := &Server{}
-	for name, h := range map[string]http.HandlerFunc{
+	for name, handler := range map[string]http.HandlerFunc{
 		"vapid-key":   s.handleWebPushVAPIDKey,
 		"subscribe":   s.handleWebPushSubscribe,
 		"unsubscribe": s.handleWebPushUnsubscribe,
 	} {
 		rec := httptest.NewRecorder()
-		h(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader("{}")))
+		handler(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader("{}")))
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("%s: status %d, want 503", name, rec.Code)
 		}

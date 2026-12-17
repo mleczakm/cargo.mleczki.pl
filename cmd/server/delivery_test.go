@@ -149,7 +149,7 @@ func (app *shopHarness) checkoutWith(client *http.Client, form url.Values) (int,
 	app.t.Helper()
 	base := url.Values{
 		"payment_method": {"bank_transfer"}, "name": {"Jan Test"}, "email": {"jan@example.com"}, "phone": {"500100200"},
-		"address": {"Radzymin"}, "is_adult": {"on"}, "accept_tos": {"on"}, "password": {"haslo12345"},
+		"address": {"Długa 1"}, "postcode": {"05-250"}, "city": {"Radzymin"}, "is_adult": {"on"}, "accept_tos": {"on"}, "password": {"haslo12345"},
 	}
 	for k, v := range form {
 		base[k] = v

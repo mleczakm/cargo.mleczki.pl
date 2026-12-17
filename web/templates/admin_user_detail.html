@@ -96,7 +96,7 @@
                 {{range .UserOrders}}
                 <div class="flex justify-between items-center gap-4 border border-gray-100 bg-gray-50 p-5 rounded-xl hover:bg-white transition-colors">
                     <div>
-                        <span class="font-black text-lg text-gray-900 block mb-1">{{.ID}}</span>
+                        <a class="font-black text-lg text-emerald-700 hover:underline block mb-1" href="/admin/order/{{.ID}}">{{.ID}}</a>
                         <span class="text-sm text-gray-600 font-medium">{{.ItemsSummary}}</span>
                         <p class="text-xs text-gray-400 mt-1">{{.PaymentLabel}} · {{.CreatedAt}}</p>
                     </div>

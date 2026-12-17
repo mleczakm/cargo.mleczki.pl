@@ -347,3 +347,5 @@ Panel administratora → **Ustawienia → Płatności i dostawa** pozwala włąc
 Przesyłka (paczkomat, kurier) jest opłacana z góry: przelewem tradycyjnym lub BLIK-iem. Metody dostawy, ich ceny i dane nadawcy są w `data/shipping.yml` (patrz `docs/shop.md`).
 
 Dane do przelewu (numer rachunku, odbiorca) oraz numer telefonu BLIK ustawia się w tym samym miejscu. Do czasu pierwszego zapisu ustawień obowiązują wartości domyślne ze zmiennych `PAYMENT_BANK_TRANSFER_ENABLED`, `PAYMENT_PICKUP_ENABLED`, `PAYMENT_BLIK_ENABLED`, `PAYMENT_BANK_ACCOUNT` i `PAYMENT_BANK_RECIPIENT`. Wcześniejsze zamówienia zachowują wybraną metodę.
+
+Weryfikacja adresu przed zamówieniem sprawdza jego format lokalnie za pomocą biblioteki Boostport/address oraz korzysta z bezpłatnej usługi geokodowania GUGiK. Serwer przesyła miejscowość, ulicę i numer budynku; numer mieszkania nie jest przesyłany. Gdy usługa jest niedostępna, zamówienie można złożyć, a w panelu administratora pojawi się informacja o konieczności ręcznego sprawdzenia adresu. Usługa sprawdza istnienie punktu adresowego i zgodność kodu pocztowego, ale nie potwierdza, że klient pod nim mieszka.

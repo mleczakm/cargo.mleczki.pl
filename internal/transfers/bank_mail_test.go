@@ -30,14 +30,14 @@ func newTestHandler(t *testing.T) (*BankMailHandler, *sql.DB) {
 	}
 	db.SetMaxOpenConns(1)
 	for _, stmt := range []string{
-		`CREATE TABLE orders (id TEXT PRIMARY KEY, total_amount REAL, status TEXT, payment_method TEXT)`,
+		`CREATE TABLE orders (is_deleted INTEGER DEFAULT 0, id TEXT PRIMARY KEY, total_amount REAL, status TEXT, payment_method TEXT)`,
 		`CREATE TABLE payment_codes (id TEXT PRIMARY KEY, code TEXT UNIQUE, order_id TEXT)`,
 		`CREATE TABLE transfers (id TEXT PRIMARY KEY, sender_name TEXT, sender_email TEXT, amount REAL NOT NULL, order_title TEXT, order_id TEXT, status TEXT DEFAULT 'unmatched', received_at TEXT NOT NULL, linked_at TEXT, raw_email_body TEXT)`,
 		`CREATE TABLE email_import_metadata (id INTEGER PRIMARY KEY AUTOINCREMENT, last_import_at TEXT, last_import_count INTEGER DEFAULT 0, updated_at TEXT)`,
 		`CREATE TABLE bank_mail_messages (id TEXT PRIMARY KEY, received_at TEXT NOT NULL, mail_from TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, parsed INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
 		`CREATE TABLE bank_mail_tests (reference TEXT PRIMARY KEY, created_at TEXT NOT NULL, received_at TEXT, message_id TEXT)`,
 		`CREATE TABLE bank_mail_test_deliveries (message_id TEXT PRIMARY KEY, reference TEXT NOT NULL)`,
-		`INSERT INTO orders VALUES ('ORD-1', 150, 'awaiting_payment', 'blik')`,
+		`INSERT INTO orders (id, total_amount, status, payment_method) VALUES ('ORD-1', 150, 'awaiting_payment', 'blik')`,
 		`INSERT INTO payment_codes VALUES ('pc1', 'JLN4', 'ORD-1')`,
 	} {
 		if _, err := db.Exec(stmt); err != nil {
@@ -183,7 +183,7 @@ func TestBankMailMatchesAmountsWithGroszeExactly(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			handler, db := newTestHandler(t)
 			for _, stmt := range []string{
-				`INSERT INTO orders VALUES ('ORD-2', 49.9, 'awaiting_payment', 'blik')`,
+				`INSERT INTO orders (id, total_amount, status, payment_method) VALUES ('ORD-2', 49.9, 'awaiting_payment', 'blik')`,
 				`INSERT INTO payment_codes VALUES ('pc2', 'KLM7', 'ORD-2')`,
 			} {
 				if _, err := db.Exec(stmt); err != nil {

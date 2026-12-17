@@ -96,9 +96,12 @@
                         <input type="text" name="name" value="{{.UserDetails.Name}}" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" required />
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Adres zamieszkania</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Ulica i numer domu / mieszkania</label>
                         <input type="text" name="address" value="{{.UserDetails.Address}}" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" required />
                     </div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Kod pocztowy</label><input name="postcode" pattern="[0-9]{2}-[0-9]{3}" placeholder="00-000" autocomplete="postal-code" class="w-full p-3 border border-gray-300 rounded-xl" required /></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Miejscowość</label><input name="city" autocomplete="address-level2" class="w-full p-3 border border-gray-300 rounded-xl" required /></div>
+                    <p class="md:col-span-2 text-sm text-gray-600">Adres w Polsce zostanie sprawdzony w usłudze GUGiK. W tym celu zostaną do niej przesłane miejscowość, ulica i numer budynku.</p>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Adres e-mail</label>
                         <input type="email" name="email" value="{{.UserDetails.Email}}" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none" required />
