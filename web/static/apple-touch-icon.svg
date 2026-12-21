@@ -1,1 +1,11 @@
-<svg viewBox="0 0 100 100" class="h-8 w-8" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="black" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" id="svg-apple-touch-icon"><circle cx="18" cy="75" r="14"/><circle cx="86" cy="79" r="10"/><circle cx="18" cy="75" r="2" fill="black"/><circle cx="86" cy="79" r="2" fill="black"/><path d="M 18 75 L 86 79"/><path d="M 38 75 L 26 40"/><path d="M 18 75 L 26 40"/><path d="M 18 40 L 34 40" stroke-width="6"/><path d="M 49 76 L 46 32"/><path d="M 38 32 L 52 32" stroke-width="6"/><path d="M 47 40 L 76 52 Q 86 56, 79 78 L 49 76 Z" fill="currentColor" fill-opacity="0.1"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<rect width="100%" height="100%" fill="#064E3B"/><g transform="translate(27 71.44) scale(1.01)"><g id="rower" fill="none" stroke="#FFF6E5" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="35" cy="76" r="28"/><circle cx="173" cy="84" r="20"/>
+  <path d="M35 76L57 39M35 76H74L86 91H143L163 57L173 84M74 76L50 24M38 24H63M102 91L85 30L96 12H76"/>
+  <path fill="#FFF6E5" stroke-width="6" d="M88 37L167 49Q170 49 168 53L151 74Q149 76 146 76H100Z"/>
+</g>
+<g id="slonce" transform="translate(134 38) rotate(9)" fill="#FFCB21">
+  <path d="M-21 0a21 21 0 0 1 42 0Z"/>
+  <path d="M-30 -8l-7 -2M-18 -24l-4 -6M0 -30v-4M18 -24l4 -6M30 -8l7 -2" fill="none" stroke="#FFCB21" stroke-width="7" stroke-linecap="round"/>
+</g></g>
+</svg>

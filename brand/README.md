@@ -1,26 +1,59 @@
-# Cargo Mleczki · Cała ekipa na pokład!
+# Cargo Mleczki
 
-**Szkic A+B do oceny.** Obie plansze przedstawiają koncepcję. Kadry z ludźmi, rekwizyty i pejzaż są wygenerowane. Punktem odniesienia dla roweru i światła jest [zdjęcie z wypożyczalni](../data/images/products/20250828_183209.jpg).
+**Cała ekipa na pokład!** Wypożyczalnia rowerów i przyczepek w Radzyminie.
 
-![Szkic nagłówka strony, okładki Facebooka i wspólnego awatara](koncepcja/strona-i-profile.webp)
+![Cargo Mleczki](../web/static/brand/logo.svg)
 
-## Co powtarzamy
+## Gotowe pliki
 
-- **Znak.** Rower widziany z boku, małe przednie koło, duża skrzynia, nad nią wschodzące słońce. Na jasnym tle rower jest zielony, na ciemnym kremowy. Słońce zostaje żółte.
-- **Kolory robocze.** Ciemna zieleń `#064E3B` na tekst i duże powierzchnie, krem `#FFF6E5` na tło, żółty `#FFCB21` na słońce i przycisk z ciemnym napisem, mięta `#B7DEC1` w ilustracjach.
-- **Litery.** Do próby w nagłówkach Nunito 900 z polskimi znakami. W opisach i formularzach zostaje Inter z obecnej strony. Hasło na planszy końcowej filmu składamy tym samym krojem co na stronie. W szkicu różnią się.
-- **Kadr.** Światło między drzewami, jeden żółty detal i rower w użyciu. Ilustracja nawiązuje do [sekcji Rowerzysta](https://mleczki.pl/) przez drogę, żółtą kurtkę i dwie wieże. To stylizowany krajobraz.
+Po wdrożeniu materiały do pobrania są też w [panelu administratora](https://cargo.mleczki.pl/admin/branding).
 
-## Jak używać w poszczególnych miejscach
-
-| Miejsce | Propozycja |
+| Zastosowanie | Pliki |
 | --- | --- |
-| Strona | Nad hasłem „Wypożyczalnia rowerów i przyczepek w Radzyminie”. Przycisk „Sprawdź termin” prowadzi do wyboru sprzętu i daty. Na telefonie tekst nad zdjęciem. |
-| Facebook | Okładka „Ruszamy z Radzymina.” z ilustracją. Zdjęcie profilowe z samym znakiem. Pierwsze zdanie opisu „W Radzyminie wypożyczysz u nas elektryczny rower cargo, tandem i przyczepki rowerowe.” |
-| Profil Firmy w Google | Ten sam znak co na Facebooku. Na okładce rzeczywisty rower w miejscu odbioru. Do galerii osobne zdjęcia całego roweru, skrzyni z pasami i pozostałego sprzętu. |
-| Filmy | Zbliżenie na przedmiot, reakcja pasażera, przejazd, krótka plansza z adresem. Jeden kolor prowadzi widza przez wszystkie ujęcia. |
+| Jasne tło | [Logo SVG](../web/static/brand/logo.svg) · [PNG z przezroczystością](../web/static/brand/logo.png) · [Znak](../web/static/brand/znak.svg) |
+| Ciemne tło | [Logo SVG](../web/static/brand/logo-jasne.svg) · [PNG z przezroczystością](../web/static/brand/logo-jasne.png) · [Znak](../web/static/brand/znak-jasny.svg) |
+| Druk jednokolorowy | [Czarny znak SVG](../web/static/brand/mono.svg) |
+| Facebook i Profil Firmy w Google | [Awatar 1080 × 1080](../web/static/brand/avatar.png) · [Oryginalne zdjęcie do Map](../data/images/products/20250828_183209.jpg) |
+| Facebook | [Okładka 1980 × 792](../web/static/brand/facebook.jpg) · [Post 1080 × 1350](../web/static/brand/post.jpg) |
+| Materiały bez napisów | [Ilustracja](../web/static/brand/radzymin.webp) · [Wizualizacja piknikowa](../web/static/brand/piknik.webp) |
+| Zakończenie rolki | [PNG 1080 × 1920](../web/static/brand/final-9x16.png) · [SVG](final-9x16.svg) |
+| Zakończenie filmu | [PNG 1920 × 1080](../web/static/brand/final-16x9.png) · [SVG](final-16x9.svg) |
+| Podpis w rogu filmu | [PNG z przezroczystością](../web/static/brand/podpis.png) |
 
-Do wersji użytkowej trzeba przygotować jeden wzorzec wektorowy znaku i sprawdzić go w okręgu przy 32 px. W najmniejszej ikonie można ograniczyć liczbę promieni. Tekst i przyciski na stronie powinny pozostać w HTML.
+![Ruszamy z Radzymina](../web/static/brand/facebook.jpg)
+
+## Jak korzystać ze znaku
+
+Zostaw dookoła logo odstęp co najmniej równy promieniowi tylnego koła. Gdy napis robi się nieczytelny, użyj samego roweru ze słońcem. Awatar można przyciąć do koła. W nagłówkach używamy Nunito Black 900, w opisach i formularzach Inter. Napis w logo jest zapisany jako krzywe i nie wymaga instalacji czcionki.
+
+| Kolor | HEX | Zastosowanie |
+| --- | --- | --- |
+| Zieleń | `#064E3B` | Znak, tekst, tło planszy końcowej |
+| Krem | `#FFF6E5` | Jasne tło i tekst na zieleni |
+| Żółty | `#FFCB21` | Słońce, podkreślenie i przycisk z ciemnym napisem |
+| Mięta | `#B7DEC1` | Niebo i dalszy plan ilustracji |
+
+**Opis profilu**
+W Radzyminie wypożyczysz u nas elektryczny rower cargo, tandem i przyczepki rowerowe. Wybierz sprzęt i sprawdź wolny termin na cargo.mleczki.pl.
+
+**Tekst do posta**
+Kto pakuje koc, a kto wybiera miejsce na piknik? Zabierzcie całą ekipę na przejażdżkę elektrycznym cargo. Start w Radzyminie. Sprawdźcie wolny termin na https://cargo.mleczki.pl/product/cargo.
+
+Do galerii w Mapach użyj oryginalnego zdjęcia. Ilustracja nawiązuje do [sekcji Rowerzysta](https://mleczki.pl/). Wizualizację piknikową wygenerowano na podstawie zdjęcia z repozytorium. Kask i koc są rekwizytami. Osoby ze storyboardu są wygenerowane.
+
+## Kolejne wydania
+
+[Generator](export.cjs) zawiera geometrię znaku, napisy i układ plansz. W plikach SVG grupy `rower` i `slonce` można animować osobno. Do kolejnej kampanii zmień teksty i odniesienia do zdjęć w funkcji `campaigns()`. Po zmianie sprawdź długość wierszy i kadr na telefonie. Źródłem do generowania jest lokalny podzbiór [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) na [licencji OFL](../web/static/brand/OFL.txt).
+
+W katalogu głównym repozytorium z Node.js 24 uruchom poniższe polecenia. Generator nadpisuje eksporty, ikony aplikacji oraz dwa znaki osadzane w podglądach linków Go.
+
+```sh
+npm install --prefix brand --no-save --package-lock=false sharp@0.35.6 opentype.js@1.3.4
+node brand/export.cjs
+git diff --stat
+```
+
+[Wstępna plansza kierunku A+B](koncepcja/strona-i-profile.webp) pokazuje założenia projektowe. Przy publikacji korzystaj z plików w tabeli.
 
 ## Rolka 15 s · Piknik
 
