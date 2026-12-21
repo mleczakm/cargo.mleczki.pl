@@ -12,8 +12,8 @@ func TestCargoBranding(t *testing.T) {
 		`href="/product/cargo"`, "/static/brand/logo.svg", "/static/brand/logo-jasne.svg",
 		"/static/brand/piknik.webp", `property="og:site_name" content="Cargo Mleczki"`)
 	status, _, _ := app.get(app.visitor(), "/admin/branding")
-	if status == http.StatusOK {
-		t.Fatal("visitor can access the admin brand panel")
+	if status != http.StatusFound {
+		t.Fatalf("expected login redirect for a visitor, got %d", status)
 	}
 	status, panel, _ := app.get(app.asAdmin(), "/admin/branding")
 	if status != http.StatusOK {

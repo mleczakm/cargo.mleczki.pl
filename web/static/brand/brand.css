@@ -51,7 +51,7 @@ footer.cargo-footer { background: #04392e; }
 }
 .cargo-intro h1 {
     font: 900 clamp(3rem,7.2vw,6.65rem)/.99 var(--cargo-heading);
-    letter-spacing: -.05em;
+    letter-spacing: -.021em;
     margin: .28em 0 .58em;
 }
 .cargo-intro h1 span { position: relative; }

@@ -154,9 +154,9 @@ func decodeMark(data []byte) image.Image {
 	return mark
 }
 
-func drawLogo(dst *image.RGBA, x, y, width int, mark image.Image, opacity uint8) {
+func drawLogo(dst *image.RGBA, xPos, yPos, width int, mark image.Image, opacity uint8) {
 	height := width * mark.Bounds().Dy() / mark.Bounds().Dx()
-	box := image.Rect(x, y, x+width, y+height)
+	box := image.Rect(xPos, yPos, xPos+width, yPos+height)
 	opts := &xdraw.Options{SrcMask: image.NewUniform(color.Alpha{A: opacity})}
 	xdraw.CatmullRom.Scale(dst, box, mark, mark.Bounds(), draw.Over, opts)
 }
