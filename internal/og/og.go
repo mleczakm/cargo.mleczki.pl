@@ -278,7 +278,7 @@ func renderProduct(img *image.RGBA, spec Spec, photos []image.Image) {
 			image.Rect(card.Min.X+28+half, top, card.Max.X-14, card.Max.Y-14))
 		for i, cell := range cells {
 			if i < len(photos) {
-				drawPhoto(img, cell, 26, photos[i], fitCover, 0)
+				drawPhoto(img, cell, 26, photos[i], fitContain, 8)
 			}
 		}
 	case len(photos) == 1:
@@ -323,7 +323,7 @@ func renderProduct(img *image.RGBA, spec Spec, photos []image.Image) {
 	}
 
 	// Price and call to action pinned to the bottom.
-	brand(img, spec, left, bottom-44, mint)
+	brand(img, spec, left, bottom-44, white)
 	rowY := bottom - 44 - 28 - 62
 	xPos2 := left
 	if spec.Price != "" {
