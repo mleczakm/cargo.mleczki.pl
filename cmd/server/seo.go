@@ -187,9 +187,9 @@ func (s *Server) ogSpec(r *http.Request, kind, id string) (og.Spec, bool, bool) 
 
 func (s *Server) ogSpecSite() (og.Spec, bool, bool) {
 	spec := og.Spec{
-		Layout: og.LayoutProduct, Badge: "Radzymin", Title: "Wypożyczalnia rowerów cargo i sprzętu rowerowego",
-		Subtitle: "Rowery cargo, przyczepki i bagażniki do wynajęcia. A do tego sklep z akcesoriami sprawdzonymi na co dzień.",
-		CTA:      "Zarezerwuj online",
+		Layout: og.LayoutProduct, Badge: "Radzymin", Title: "Cała ekipa na pokład!",
+		Subtitle: "Wypożycz rower cargo, tandem lub przyczepkę w Radzyminie.",
+		CTA:      "Sprawdź termin",
 	}
 	for _, p := range s.publicProducts() {
 		spec.Photos = append(spec.Photos, photoFiles(p.Image)...)
@@ -408,7 +408,7 @@ func money(m domain.Money) string { return m.Plain() }
 
 func (s *Server) homeJSONLD(base string) template.JS {
 	return jsonLD(map[string]any{
-		"@type": "BikeStore", "name": siteName, "url": base + "/", "description": siteDescription,
+		"@type": "BikeStore", "name": "Cargo Mleczki", "alternateName": siteName, "logo": base + "/static/brand/logo.png", "url": base + "/", "description": siteDescription,
 		"areaServed": "Radzymin", "address": map[string]any{"@type": "PostalAddress", "addressLocality": "Radzymin", "addressCountry": "PL"},
 	})
 }

@@ -3,7 +3,7 @@
 // replaces a failed page load with a short offline notice. Pages themselves are never
 // cached: they hold carts, sessions and orders.
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const OFFLINE_CACHE = 'offline-' + VERSION;
 const OFFLINE_URL = '/static/offline.html';
 const ICON = '/static/icons/icon-192.png';

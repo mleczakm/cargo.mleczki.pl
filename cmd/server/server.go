@@ -211,6 +211,9 @@ func (s *Server) RegisterRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.adminAuthMiddleware)
 		r.Get("/admin", s.handleAdminPanel)
+		r.Get("/admin/branding", func(w http.ResponseWriter, r *http.Request) {
+			s.renderTemplate(w, r, "branding.html", map[string]interface{}{"Title": "Materiały Cargo Mleczki"})
+		})
 		r.Post("/admin/bank-test", s.handleAdminBankTestCreate)
 		r.Get("/admin/users", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/admin#users", http.StatusFound) })
 		r.Get("/admin/user/{id}", s.handleAdminUserDetail)

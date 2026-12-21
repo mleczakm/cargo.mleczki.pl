@@ -9,7 +9,7 @@
     <meta name="description" content="{{.Description}}">
     <link rel="canonical" href="{{.Canonical}}">
     {{if .NoIndex}}<meta name="robots" content="noindex, nofollow">{{else}}<meta name="robots" content="index, follow, max-image-preview:large">{{end}}
-    <meta property="og:site_name" content="cargo.mleczki.pl">
+    <meta property="og:site_name" content="Cargo Mleczki">
     <meta property="og:locale" content="pl_PL">
     <meta property="og:type" content="{{.Type}}">
     <meta property="og:title" content="{{.Title}}">
@@ -32,10 +32,10 @@
     <link rel="icon" type="image/svg+xml" href="/static/favicon-16.svg" sizes="16x16">
     <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon-180.png">
     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#059669">
+    <meta name="theme-color" content="#064E3B">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="cargo.mleczki">
+    <meta name="apple-mobile-web-app-title" content="Cargo Mleczki">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
@@ -48,6 +48,7 @@
         }
     </style>
     {{block "head-extra" .}}{{end}}
+    <link rel="stylesheet" href="/static/brand/brand.css">
 </head>
 <body class="min-h-screen bg-white font-sans text-gray-900 flex flex-col"{{if .IsLoggedIn}} data-logged-in="1"{{end}}>
 {{template "header" .}}
@@ -112,31 +113,14 @@
 {{end}}
 
 {{define "header"}}
-<header class="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
+<header class="cargo-header sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between items-center h-20">
             <a href="/" class="flex-shrink-0 flex items-center cursor-pointer">
-                <svg viewBox="0 0 100 100" class="h-9 w-9 text-emerald-600" fill="none"
-                     xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="5" stroke-linecap="round"
-                     stroke-linejoin="round">
-                    <circle cx="18" cy="75" r="14"/>
-                    <circle cx="86" cy="79" r="10"/>
-                    <circle cx="18" cy="75" r="2" fill="currentColor"/>
-                    <circle cx="86" cy="79" r="2" fill="currentColor"/>
-                    <path d="M 18 75 L 86 79"/>
-                    <path d="M 38 75 L 26 40"/>
-                    <path d="M 18 75 L 26 40"/>
-                    <path d="M 18 40 L 34 40" stroke-width="6"/>
-                    <path d="M 49 76 L 46 32"/>
-                    <path d="M 38 32 L 52 32" stroke-width="6"/>
-                    <path d="M 47 40 L 76 52 Q 86 56, 79 78 L 49 76 Z" fill="currentColor" fill-opacity="0.1"/>
-                </svg>
-                <span class="ml-3 text-2xl font-black tracking-tighter text-gray-900">
-                    cargo.<span class="text-emerald-600">mleczki</span>.pl
-                </span>
+                <img class="cargo-logo" src="/static/brand/logo.svg" width="680" height="112" alt="Cargo Mleczki">
             </a>
 
-            <nav class="hidden md:flex space-x-6 items-center">
+            <nav class="hidden lg:flex space-x-6 items-center">
                 <a href="/" class="text-gray-600 hover:text-emerald-600 font-medium transition-colors">Oferta</a>
                 {{if .ShopNav}}<a href="/shop"
                    class="text-gray-600 hover:text-emerald-600 font-medium transition-colors">Sklep</a>{{end}}
@@ -203,8 +187,8 @@
                 </div>
             </nav>
 
-            <div class="md:hidden flex items-center space-x-4">
-                <a href="/checkout" class="relative cursor-pointer">
+            <div class="lg:hidden flex items-center space-x-4">
+                <a href="/checkout" aria-label="Koszyk" class="relative cursor-pointer">
                     <svg class="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
@@ -226,7 +210,7 @@
         </div>
     </div>
 
-    <div id="mobile-menu" class="md:hidden bg-white border-b border-gray-100 absolute w-full shadow-lg hidden">
+    <div id="mobile-menu" class="lg:hidden bg-white border-b border-gray-100 absolute w-full shadow-lg hidden">
         <div class="px-4 pt-2 pb-6 space-y-2">
             <a href="/"
                class="block w-full text-left px-3 py-3 text-base font-medium text-gray-700 hover:bg-emerald-50 rounded-lg">Oferta</a>
@@ -286,29 +270,13 @@
 {{end}}
 
 {{define "footer"}}
-<footer class="bg-gray-900 text-gray-400 py-16 border-t border-gray-800 text-sm">
+<footer class="cargo-footer bg-gray-900 text-gray-200 py-16 border-t border-gray-800 text-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 {{if .MenuFooter}}lg:grid-cols-5{{else}}lg:grid-cols-4{{end}} gap-8">
         <div>
             <div class="flex items-center text-white mb-5">
-                <svg viewBox="0 0 100 100" class="h-9 w-9 text-emerald-500" fill="none"
-                     xmlns="http://www.w3.org/2000/svg" stroke="currentColor" stroke-width="5" stroke-linecap="round"
-                     stroke-linejoin="round">
-                    <circle cx="18" cy="75" r="14"/>
-                    <circle cx="86" cy="79" r="10"/>
-                    <circle cx="18" cy="75" r="2" fill="currentColor"/>
-                    <circle cx="86" cy="79" r="2" fill="currentColor"/>
-                    <path d="M 18 75 L 86 79"/>
-                    <path d="M 38 75 L 26 40"/>
-                    <path d="M 18 75 L 26 40"/>
-                    <path d="M 18 40 L 34 40" stroke-width="6"/>
-                    <path d="M 49 76 L 46 32"/>
-                    <path d="M 38 32 L 52 32" stroke-width="6"/>
-                    <path d="M 47 40 L 76 52 Q 86 56, 79 78 L 49 76 Z" fill="currentColor" fill-opacity="0.1"/>
-                </svg>
-                <span class="ml-3 text-xl font-black tracking-tighter">cargo.<span
-                        class="text-emerald-500">mleczki</span>.pl</span>
+                <img class="cargo-logo" src="/static/brand/logo-jasne.svg" width="680" height="112" alt="Cargo Mleczki">
             </div>
-            <p class="leading-relaxed">Prywatna wypożyczalnia sprzętu rowerowego w okolicach Radzymina.</p>
+            <p class="leading-relaxed">Wypożyczalnia rowerów cargo, tandemów i przyczepek w Radzyminie.</p>
         </div>
         <div><h4 class="text-white font-bold mb-5">Obserwuj nas</h4>
             <div class="space-y-3"><a href="https://www.facebook.com/cargoMleczki" target="_blank"
@@ -390,7 +358,7 @@
     <div class="flex items-center gap-3 bg-white rounded-2xl shadow-xl border border-emerald-100 p-3">
         <img src="/static/icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl flex-shrink-0">
         <div class="flex-grow min-w-0">
-            <p class="font-bold text-sm text-gray-900">Zainstaluj aplikację</p>
+            <p class="font-bold text-sm text-gray-900">Zainstaluj Cargo Mleczki</p>
             <p class="text-xs text-gray-500">Szybki dostęp do zamówień i powiadomienia.</p>
         </div>
         <button type="button" data-install-app class="bg-emerald-600 text-white text-sm font-semibold px-4 py-2 rounded-full">Instaluj</button>

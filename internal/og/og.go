@@ -61,6 +61,8 @@ func (s Spec) Hash() string {
 	hasher := sha256.New()
 	raw, _ := json.Marshal(s)
 	hasher.Write(raw)
+	hasher.Write(lightPNG)
+	hasher.Write(darkPNG)
 	for _, p := range s.Photos {
 		if info, err := os.Stat(p); err == nil {
 			fmt.Fprintf(hasher, "|%s|%d|%d", p, info.Size(), info.ModTime().UnixNano())
@@ -217,7 +219,7 @@ var (
 	teal    = rgb(0x0f766e)
 	mint    = rgb(0x6ee7b7)
 	mintDim = rgb(0xa7f3d0)
-	amber   = rgb(0xfbbf24)
+	amber   = rgb(0xffcb21)
 	ink     = rgb(0x0f172a)
 	white   = rgb(0xffffff)
 )
@@ -253,8 +255,8 @@ func background(img *image.RGBA) {
 }
 
 func brand(img *image.RGBA, spec Spec, x, y int, c color.RGBA) {
-	drawLogo(img, float64(x), float64(y), 44, c)
-	drawText(img, face(true, 26), x+58, y+33, spec.Site, c)
+	drawLogo(img, x, y+3, 70, lightMark, 255)
+	drawText(img, face(true, 26), x+84, y+33, spec.Site, c)
 }
 
 func renderProduct(img *image.RGBA, spec Spec, photos []image.Image) {
@@ -276,14 +278,14 @@ func renderProduct(img *image.RGBA, spec Spec, photos []image.Image) {
 			image.Rect(card.Min.X+28+half, top, card.Max.X-14, card.Max.Y-14))
 		for i, cell := range cells {
 			if i < len(photos) {
-				drawPhoto(img, cell, 26, photos[i], fitCover, 0)
+				drawPhoto(img, cell, 26, photos[i], fitContain, 8)
 			}
 		}
 	case len(photos) == 1:
 		drawPhoto(img, card, 38, photos[0], fitContain, 30)
 	default:
 		fillRounded(img, card.Inset(14), 28, rgb(0xecfdf5))
-		drawLogo(img, float64(card.Min.X)+90, float64(card.Min.Y)+130, 300, forest)
+		drawLogo(img, card.Min.X+75, card.Min.Y+166, 330, darkMark, 255)
 	}
 
 	// Text on the left.
@@ -321,7 +323,7 @@ func renderProduct(img *image.RGBA, spec Spec, photos []image.Image) {
 	}
 
 	// Price and call to action pinned to the bottom.
-	brand(img, spec, left, bottom-44, mint)
+	brand(img, spec, left, bottom-44, white)
 	rowY := bottom - 44 - 28 - 62
 	xPos2 := left
 	if spec.Price != "" {
@@ -339,7 +341,7 @@ func renderCover(img *image.RGBA, spec Spec, photos []image.Image) {
 		drawPhoto(img, img.Bounds(), 0, photos[0], fitCover, 0)
 	} else {
 		background(img)
-		drawLogo(img, 820, 90, 330, withAlpha(mint, 0.16))
+		drawLogo(img, 820, 140, 330, lightMark, 41)
 	}
 	darkenCover(img)
 

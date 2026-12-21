@@ -1,9 +1,12 @@
 package og
 
 import (
+	"bytes"
+	_ "embed"
 	"image"
 	"image/color"
 	"image/draw"
+	"image/png"
 	"math"
 
 	xdraw "golang.org/x/image/draw"
@@ -133,81 +136,27 @@ func drawPhoto(dst *image.RGBA, r image.Rectangle, radius float64, src image.Ima
 	}
 }
 
-// paintFunc receives the coverage (0..1) of a pixel.
-type paintFunc func(x, y int, cov float64)
+// These transparent marks are exported from the same source as the website logo.
+//
+//go:embed mark.png
+var lightPNG []byte
 
-// strokeLine draws an anti-aliased line with round caps.
-func strokeLine(paint paintFunc, x0, y0, x1, y1, width float64) {
-	minX, maxX := math.Min(x0, x1)-width, math.Max(x0, x1)+width
-	minY, maxY := math.Min(y0, y1)-width, math.Max(y0, y1)+width
-	dx, dy := x1-x0, y1-y0
-	l2 := dx*dx + dy*dy
-	for yPos := int(minY); yPos <= int(maxY); yPos++ {
-		for xPos := int(minX); xPos <= int(maxX); xPos++ {
-			px, py := float64(xPos)+0.5-x0, float64(yPos)+0.5-y0
-			t := 0.0
-			if l2 > 0 {
-				t = clamp01((px*dx + py*dy) / l2)
-			}
-			d := math.Hypot(px-t*dx, py-t*dy) - width/2
-			paint(xPos, yPos, clamp01(0.5-d))
-		}
+//go:embed mark-dark.png
+var darkPNG []byte
+
+var lightMark, darkMark = decodeMark(lightPNG), decodeMark(darkPNG)
+
+func decodeMark(data []byte) image.Image {
+	mark, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		panic(err)
 	}
+	return mark
 }
 
-// strokeCircle draws an anti-aliased ring.
-func strokeCircle(paint paintFunc, cx, cy, r, width float64) {
-	for y := int(cy - r - width); y <= int(cy+r+width); y++ {
-		for x := int(cx - r - width); x <= int(cx+r+width); x++ {
-			d := math.Abs(math.Hypot(float64(x)+0.5-cx, float64(y)+0.5-cy)-r) - width/2
-			paint(x, y, clamp01(0.5-d))
-		}
-	}
-}
-
-// drawLogo paints the site's cargo bike mark (the same drawing as the header)
-// into a size×size box. Strokes overlap without doubling up, so c may be translucent.
-func drawLogo(img *image.RGBA, xPos, yPos, size float64, paintColor color.RGBA) {
-	scale := size / 100
-	w := 5 * scale
-
-	// Collect the coverage first so translucent logos do not get bright joints.
-	side := int(size) + 2
-	cover := make([]float64, side*side)
-	ox, oy := int(xPos), int(yPos)
-	paint := func(px, py int, cov float64) {
-		px, py = px-ox, py-oy
-		if px >= 0 && py >= 0 && px < side && py < side && cov > cover[py*side+px] {
-			cover[py*side+px] = cov
-		}
-	}
-	pt := func(px, py float64) (float64, float64) {
-		return xPos - float64(ox) + px*scale + float64(ox), yPos - float64(oy) + py*scale + float64(oy)
-	}
-	circle := func(cx, cy, r float64) {
-		ax, ay := pt(cx, cy)
-		strokeCircle(paint, ax, ay, r*scale, w)
-	}
-	line := func(x0, y0, x1, y1, lw float64) {
-		ax, ay := pt(x0, y0)
-		bx, by := pt(x1, y1)
-		strokeLine(paint, ax, ay, bx, by, lw*scale)
-	}
-	circle(18, 75, 14)
-	circle(86, 79, 10)
-	line(18, 75, 86, 79, 5)
-	line(38, 75, 26, 40, 5)
-	line(18, 75, 26, 40, 5)
-	line(18, 40, 34, 40, 6)
-	line(49, 76, 46, 32, 5)
-	line(38, 32, 52, 32, 6)
-	line(47, 40, 76, 52, 5)
-	line(76, 52, 79, 78, 5)
-	line(79, 78, 49, 76, 5)
-
-	for py := 0; py < side; py++ {
-		for px := 0; px < side; px++ {
-			blend(img, ox+px, oy+py, paintColor, cover[py*side+px])
-		}
-	}
+func drawLogo(dst *image.RGBA, xPos, yPos, width int, mark image.Image, opacity uint8) {
+	height := width * mark.Bounds().Dy() / mark.Bounds().Dx()
+	box := image.Rect(xPos, yPos, xPos+width, yPos+height)
+	opts := &xdraw.Options{SrcMask: image.NewUniform(color.Alpha{A: opacity})}
+	xdraw.CatmullRom.Scale(dst, box, mark, mark.Bounds(), draw.Over, opts)
 }
